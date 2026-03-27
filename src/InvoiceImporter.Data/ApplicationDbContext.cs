@@ -3,6 +3,8 @@
 public class ApplicationDbContext : DbContext
 {
     public DbSet<AuditLog> AuditLogs { get; set; }
+    public DbSet<Client> Clients { get; set; }
+    public DbSet<Invoice> Invoices { get; set; }
 
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
             : base(options)
