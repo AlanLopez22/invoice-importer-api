@@ -20,7 +20,7 @@ public static class ServiceCollectionExtension
             });
 
         services.AddHealthChecks()
-            .AddNpgsql(connectionString!, name: "postgresql", tags: ["db", "ready"]);
+            .AddNpgSql(connectionString!, name: "postgresql", tags: ["db", "ready"]);
 
         return services;
     }

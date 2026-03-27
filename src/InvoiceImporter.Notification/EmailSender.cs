@@ -1,4 +1,4 @@
-namespace InvoiceImporter.Notification;
+﻿namespace InvoiceImporter.Notification;
 
 public class EmailSender(IOptions<SmtpSettings> smtpSettingsOptions) : IEmailSender
 {
@@ -7,7 +7,7 @@ public class EmailSender(IOptions<SmtpSettings> smtpSettingsOptions) : IEmailSen
     public async Task SendAsync(string recipient, string subject, string body, bool isBodyHtml = true,
         IEnumerable<EmailAttachment>? attachments = null, CancellationToken cancellationToken = default)
     {
-        var message = new MimeMessage();
+        using var message = new MimeMessage();
         message.From.Add(new MailboxAddress(_smtpSettings.FromDisplay, _smtpSettings.FromEmail));
         message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = subject;
@@ -17,8 +17,10 @@ public class EmailSender(IOptions<SmtpSettings> smtpSettingsOptions) : IEmailSen
         var attachmentList = attachments?.ToList();
         if (attachmentList is { Count: > 0 })
         {
-            var multipart = new Multipart("mixed");
-            multipart.Add(bodyPart);
+            var multipart = new Multipart("mixed")
+            {
+                bodyPart
+            };
 
             foreach (var attachment in attachmentList)
             {
