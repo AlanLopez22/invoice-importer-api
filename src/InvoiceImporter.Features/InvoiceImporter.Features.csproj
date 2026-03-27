@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>InvoiceImporter.Features</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="Riok.Mapperly" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InvoiceImporter.Data\InvoiceImporter.Data.csproj" />
+    <ProjectReference Include="..\InvoiceImporter.Notification\InvoiceImporter.Notification.csproj" />
+    <ProjectReference Include="..\InvoiceImporter.SharedKernel\InvoiceImporter.SharedKernel.csproj" />
+    <ProjectReference Include="..\InvoiceImporter.Storage\InvoiceImporter.Storage.csproj" />
+  </ItemGroup>
+
+</Project>

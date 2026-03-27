@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="src/InvoiceImporter.Api/InvoiceImporter.Api.csproj" />
+  <Project Path="src/InvoiceImporter.Data/InvoiceImporter.Data.csproj" />
+  <Project Path="src/InvoiceImporter.Domain/InvoiceImporter.Domain.csproj" />
+  <Project Path="src/InvoiceImporter.Features/InvoiceImporter.Features.csproj" />
+  <Project Path="src/InvoiceImporter.Notification/InvoiceImporter.Notification.csproj" />
+  <Project Path="src/InvoiceImporter.Storage/InvoiceImporter.Storage.csproj" />
+  <Project Path="src/InvoiceImporter.SharedKernel/InvoiceImporter.SharedKernel.csproj" />
+  <Project Path="tests/InvoiceImporter.Tests/InvoiceImporter.Tests.csproj" />
+</Solution>

@@ -1,0 +1,31 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Raise compiler warning level to the maximum supported by .NET 10 -->
+    <WarningLevel>9999</WarningLevel>
+
+    <!-- Treat all warnings as errors — the build fails if any warning is emitted -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <!-- Enable ALL built-in Roslyn code-quality and code-style analyzers -->
+    <AnalysisLevel>latest-All</AnalysisLevel>
+
+    <!-- Surface code-style violations (IDE rules) during build, not just in the IDE -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+
+    <!-- Nullable reference types enforced across every project -->
+    <Nullable>enable</Nullable>
+
+    <!-- Common properties already set per-project, centralised here for consistency -->
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+
+    <!--
+      Globally suppressed rules:
+        CA2007 - ConfigureAwait: ASP.NET Core has no SynchronizationContext; not needed.
+        CA1062 - Validate non-null params: already enforced by <Nullable>enable</Nullable>.
+    -->
+    <NoWarn>$(NoWarn);CA2007;CA1062</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,9 @@
+global using FluentValidation;
+global using Microsoft.AspNetCore.Builder;
+global using Microsoft.AspNetCore.Http;
+global using Microsoft.AspNetCore.Routing;
+global using InvoiceImporter.Features.Extensions;
+global using InvoiceImporter.SharedKernel.Commands;
+global using InvoiceImporter.SharedKernel.Common;
+global using InvoiceImporter.SharedKernel.Dispatching;
+global using InvoiceImporter.SharedKernel.Queries;

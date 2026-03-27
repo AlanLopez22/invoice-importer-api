@@ -1,0 +1,76 @@
+services:
+  postgresql:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: InvoiceImporterDb
+      POSTGRES_USER: invoiceimporter
+      POSTGRES_PASSWORD: YourPassword123!
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgresql-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoiceimporter -d InvoiceImporterDb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    ports:
+      - "9000:9000"   # S3 API
+      - "9001:9001"   # Web Console
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  maildev:
+    image: maildev/maildev
+    ports:
+      - "1025:1025"  # SMTP
+      - "1080:1080"  # Web UI
+    environment:
+      MAILDEV_SMTP_PORT: 1025
+      MAILDEV_WEB_PORT: 1080
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__InvoiceImporterConnection: "Host=postgresql;Database=InvoiceImporterDb;Username=invoiceimporter;Password=YourPassword123!"
+      SMTP__Host: maildev
+      SMTP__Port: 1025
+      SMTP__EnableSSL: "false"
+      SMTP__User: ""
+      SMTP__Password: ""
+      SMTP__FromEmail: "no-reply@localhost"
+      SMTP__FromDisplay: "InvoiceImporter (Dev)"
+      Storage__Endpoint: "minio:9000"
+      Storage__AccessKey: "minioadmin"
+      Storage__SecretKey: "minioadmin123"
+      Storage__BucketName: "invoices"
+      Storage__UseSSL: "false"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+volumes:
+  postgresql-data:
+  minio-data:

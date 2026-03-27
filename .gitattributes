@@ -1,0 +1,41 @@
+# Auto detect text files and normalise line endings
+* text=auto
+
+# Source code
+*.cs text diff=csharp
+*.csproj text
+*.slnx text
+*.props text
+*.targets text
+
+# Configuration
+*.json text
+*.xml text
+*.yml text
+*.yaml text
+*.config text
+
+# Documentation
+*.md text diff=markdown
+
+# Docker
+Dockerfile text
+.dockerignore text
+
+# Shell scripts
+*.sh text eol=lf
+*.bash text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.dll binary
+*.exe binary
+*.pfx binary
+*.snk binary

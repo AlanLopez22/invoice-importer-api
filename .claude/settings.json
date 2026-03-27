@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dotnet test:*)",
+      "Bash(dotnet sln:*)",
+      "Bash(find /d/Repositories/GIT/InnovaTech/InvoiceImporter -name *HealthCheck* -o -name *Health*)",
+      "Bash(xargs grep:*)",
+      "Bash(ls -la /d/Repositories/GIT/InnovaTech/InvoiceImporter/*.slnx)"
+    ]
+  }
+}

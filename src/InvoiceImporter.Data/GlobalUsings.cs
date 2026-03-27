@@ -1,0 +1,14 @@
+﻿global using System.Diagnostics.CodeAnalysis;
+global using Microsoft.EntityFrameworkCore;
+global using Microsoft.EntityFrameworkCore.ChangeTracking;
+global using Microsoft.EntityFrameworkCore.Diagnostics;
+global using Microsoft.Extensions.Configuration;
+global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.Extensions.Logging;
+global using System.Text.Json;
+global using InvoiceImporter.SharedKernel;
+global using InvoiceImporter.SharedKernel.Common.Identity;
+global using InvoiceImporter.SharedKernel.Dispatching;
+global using InvoiceImporter.SharedKernel.Extensions;
+global using InvoiceImporter.Domain;
+global using InvoiceImporter.Data.Interceptors;
