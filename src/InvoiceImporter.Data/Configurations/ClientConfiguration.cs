@@ -1,3 +1,5 @@
+﻿using InvoiceImporter.Domain.Clients;
+
 namespace InvoiceImporter.Data.Configurations;
 
 public sealed class ClientConfiguration : IEntityTypeConfiguration<Client>

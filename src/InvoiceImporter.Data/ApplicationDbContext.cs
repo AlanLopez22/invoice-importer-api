@@ -1,4 +1,7 @@
-﻿namespace InvoiceImporter.Data;
+﻿using InvoiceImporter.Domain.Clients;
+using InvoiceImporter.Domain.Invoices;
+
+namespace InvoiceImporter.Data;
 
 public class ApplicationDbContext : DbContext
 {

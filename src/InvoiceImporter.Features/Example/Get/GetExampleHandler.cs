@@ -1,4 +1,4 @@
-namespace InvoiceImporter.Features.Example.GetExample;
+﻿namespace InvoiceImporter.Features.Example.Get;
 
 public class GetExampleHandler() : IQueryHandler<GetExampleQuery, Result<GetExampleResponse>>
 {

@@ -1,4 +1,4 @@
-namespace InvoiceImporter.Domain;
+﻿namespace InvoiceImporter.Domain.ValueObjects;
 
 public sealed class Address : ValueObject
 {

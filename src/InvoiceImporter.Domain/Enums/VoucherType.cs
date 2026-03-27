@@ -1,4 +1,4 @@
-namespace InvoiceImporter.Domain;
+﻿namespace InvoiceImporter.Domain.Enums;
 
 [SuppressMessage("Design", "CA1008:EnumsShouldHaveZeroValue", Justification = "Zero is not a valid SAT voucher type.")]
 public enum VoucherType

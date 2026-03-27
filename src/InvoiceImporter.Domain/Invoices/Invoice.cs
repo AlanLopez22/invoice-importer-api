@@ -1,4 +1,7 @@
-namespace InvoiceImporter.Domain;
+﻿using InvoiceImporter.Domain.Clients;
+using InvoiceImporter.Domain.Enums;
+
+namespace InvoiceImporter.Domain.Invoices;
 
 public sealed class Invoice : AuditableEntity
 {
