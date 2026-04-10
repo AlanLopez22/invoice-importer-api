@@ -1,4 +1,4 @@
-# See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
+﻿# See https://aka.ms/customizecontainer to learn how to customize your debug container and how Visual Studio uses this Dockerfile to build your images for faster debugging.
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
@@ -13,6 +13,11 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
+# Copy central build/package props first (required for Central Package Management)
+COPY ["Directory.Build.props", "."]
+COPY ["Directory.Packages.props", "."]
+COPY ["global.json", "."]
+
 # Copy solution and all project files for restore
 COPY ["InvoiceImporter.slnx", "."]
 COPY ["src/InvoiceImporter.Api/InvoiceImporter.Api.csproj", "src/InvoiceImporter.Api/"]
@@ -21,6 +26,7 @@ COPY ["src/InvoiceImporter.SharedKernel/InvoiceImporter.SharedKernel.csproj", "s
 COPY ["src/InvoiceImporter.Data/InvoiceImporter.Data.csproj", "src/InvoiceImporter.Data/"]
 COPY ["src/InvoiceImporter.Features/InvoiceImporter.Features.csproj", "src/InvoiceImporter.Features/"]
 COPY ["src/InvoiceImporter.Notification/InvoiceImporter.Notification.csproj", "src/InvoiceImporter.Notification/"]
+COPY ["src/InvoiceImporter.Storage/InvoiceImporter.Storage.csproj", "src/InvoiceImporter.Storage/"]
 COPY ["tests/InvoiceImporter.Tests/InvoiceImporter.Tests.csproj", "tests/InvoiceImporter.Tests/"]
 RUN dotnet restore "InvoiceImporter.slnx"
 
