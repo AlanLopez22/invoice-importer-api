@@ -1,3 +1,4 @@
+using InvoiceImporter.Features.Invoices.GeneratePdf;
 using InvoiceImporter.Features.Invoices.GetById;
 using InvoiceImporter.Features.Invoices.Import;
 using InvoiceImporter.Features.Invoices.List;
@@ -32,6 +33,17 @@ public class InvoiceEndpoints : IEndpointDefinition
                 return result.ToMinimalApiResult();
             })
             .WithName("GetInvoiceById")
+            .WithTags("Invoices");
+
+        group.MapPost("{id:guid}/pdf",
+            [EndpointSummary("Generate invoice PDF")]
+            [EndpointDescription("Generates a CFDI 4.0 print representation (PDF) from the stored XML and uploads it to storage.")]
+            async (Guid id, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var result = await dispatcher.Send(new GenerateInvoicePdfCommand(id), ct);
+                return result.ToMinimalApiResult();
+            })
+            .WithName("GenerateInvoicePdf")
             .WithTags("Invoices");
 
         group.MapPost("import",

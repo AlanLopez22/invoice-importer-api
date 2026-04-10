@@ -11,6 +11,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="MimeKit" />
     <PackageReference Include="QuestPDF" />
+    <PackageReference Include="QRCoder" />
     <PackageReference Include="Riok.Mapperly" />
   </ItemGroup>
 

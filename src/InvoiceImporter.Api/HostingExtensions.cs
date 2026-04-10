@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
 using InvoiceImporter.Api.Middleware;
 using InvoiceImporter.Storage;
+using QuestPDF.Infrastructure;
 
 namespace InvoiceImporter.Api;
 
@@ -10,6 +11,8 @@ internal static class HostingExtensions
 {
     public static WebApplication ConfigureServices(this WebApplicationBuilder builder)
     {
+        QuestPDF.Settings.License = LicenseType.Community;
+
         builder.Services.ConfigureLocalization();
         builder.Services.AddApiVersioning(options =>
         {
