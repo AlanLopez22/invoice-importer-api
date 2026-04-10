@@ -1,4 +1,6 @@
+using InvoiceImporter.Features.Invoices.GetById;
 using InvoiceImporter.Features.Invoices.Import;
+using InvoiceImporter.Features.Invoices.List;
 
 namespace InvoiceImporter.Features.Invoices;
 
@@ -9,6 +11,28 @@ public class InvoiceEndpoints : IEndpointDefinition
         var group = endpoints
             .MapGroup("api/v{version:apiVersion}/invoices")
             .RequireAuthorization();
+
+        group.MapGet("",
+            [EndpointSummary("List invoices")]
+            [EndpointDescription("Returns a paginated list of invoices. Supports filtering by date range, voucher type and client, and sorting via orderBy.")]
+            async ([AsParameters] GetInvoicesQuery query, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var result = await dispatcher.Query(query, ct);
+                return result.ToMinimalApiResult();
+            })
+            .WithName("GetInvoices")
+            .WithTags("Invoices");
+
+        group.MapGet("{id:guid}",
+            [EndpointSummary("Get invoice by ID")]
+            [EndpointDescription("Returns full invoice detail including client information.")]
+            async (Guid id, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var result = await dispatcher.Query(new GetInvoiceByIdQuery(id), ct);
+                return result.ToMinimalApiResult();
+            })
+            .WithName("GetInvoiceById")
+            .WithTags("Invoices");
 
         group.MapPost("import",
             [EndpointSummary("Import a CFDI invoice")]

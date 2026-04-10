@@ -5,5 +5,7 @@ global using Microsoft.AspNetCore.Routing;
 global using InvoiceImporter.Features.Extensions;
 global using InvoiceImporter.SharedKernel.Commands;
 global using InvoiceImporter.SharedKernel.Common;
+global using InvoiceImporter.SharedKernel.Common.Collections;
 global using InvoiceImporter.SharedKernel.Dispatching;
+global using InvoiceImporter.SharedKernel.Extensions;
 global using InvoiceImporter.SharedKernel.Queries;
