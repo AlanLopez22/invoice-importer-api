@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
 using InvoiceImporter.Api.Middleware;
+using InvoiceImporter.Features.Invoices;
 using InvoiceImporter.Storage;
 using QuestPDF.Infrastructure;
 
@@ -35,6 +36,8 @@ internal static class HostingExtensions
         builder.Services.ConfigureRouting();
         builder.Services.ConfigurePersistence(builder.Configuration);
         builder.Services.ConfigureApplication(typeof(Program).Assembly, typeof(IEndpointDefinition).Assembly);
+        builder.Services.Configure<PdfBrandingSettings>(
+            builder.Configuration.GetSection(PdfBrandingSettings.SectionName));
         builder.Services.ConfigurationNotifications(builder.Configuration);
         builder.Services.ConfigureStorage(builder.Configuration);
         builder.Services.ConfigureAuthentication(builder.Configuration);

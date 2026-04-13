@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using InvoiceImporter.Features.Invoices.Import;
 using QRCoder;
 using QuestPDF.Fluent;
@@ -10,37 +11,30 @@ namespace InvoiceImporter.Features.Invoices;
 internal sealed class CfdiInvoiceDocument : IDocument
 {
     private readonly CfdiPdfData _d;
+    private readonly PdfBrandingSettings _branding;
     private readonly string _qrUrl;
+    private readonly string _cadenaOriginal;
+    private readonly byte[]? _topLogo;
+    private readonly byte[]? _bottomLogo;
 
-    private const float SmallFont = 7f;
-    private const float NormalFont = 7.5f;
-    private const float LabelFont = 6.5f;
-    private const string NavyBlue = "#1a3a5c";
-    private const string MediumBlue = "#2e6db4";
-    private const string LightBlue = "#dce6f1";
-    private const string LightGray = "#f5f5f5";
-    private const string BorderGray = "#c0c0c0";
+    private const float LargeFont = 18f;
+    private const float MediumFont = 9f;
+    private const float DataFont = 7.5f;
+    private const float SmallFont = 6.5f;
+    private const float SealFont = 6f;
 
-    private static readonly string[] ConceptosHeaders =
-    [
-        "Clave\nprod/serv",
-        "No.\nidentificación",
-        "Cantidad",
-        "Clave\nunidad",
-        "Unidad",
-        "Valor\nunitario",
-        "Importe",
-        "Descuento",
-        "Objeto\nimpuesto"
-    ];
-
-    private static readonly string[] TaxHeaders =
-        ["Tipo de impuesto", "Tipo de factor", "Tasa o cuota", "Base", "Importe"];
-
-    public CfdiInvoiceDocument(CfdiPdfData data)
+    public CfdiInvoiceDocument(
+        CfdiPdfData data,
+        PdfBrandingSettings branding,
+        byte[]? topLogo,
+        byte[]? bottomLogo)
     {
         _d = data;
+        _branding = branding;
+        _topLogo = topLogo;
+        _bottomLogo = bottomLogo;
         _qrUrl = BuildQrUrl(data);
+        _cadenaOriginal = BuildCadenaOriginal(data);
     }
 
     public DocumentMetadata GetMetadata() => new()
@@ -56,403 +50,378 @@ internal sealed class CfdiInvoiceDocument : IDocument
         container.Page(page =>
         {
             page.Size(PageSizes.Letter);
-            page.MarginHorizontal(1.2f, Unit.Centimetre);
-            page.MarginVertical(1f, Unit.Centimetre);
-            page.DefaultTextStyle(x => x.FontSize(NormalFont).FontFamily(Fonts.Arial));
+            page.MarginHorizontal(1.0f, Unit.Centimetre);
+            page.MarginVertical(0.8f, Unit.Centimetre);
+            page.DefaultTextStyle(x => x.FontSize(DataFont).FontFamily(Fonts.Arial));
 
             page.Content().Column(col =>
             {
-                col.Item().Element(ComposeHeader);
+                col.Item().Element(ComposeCompanyHeader);
+                col.Item().PaddingTop(4).Element(ComposeInfoTables);
                 col.Item().PaddingTop(4).Element(ComposeConceptos);
                 col.Item().PaddingTop(4).Element(ComposeTotals);
-                col.Item().PaddingTop(6).Element(ComposeSeals);
-                col.Item().PaddingTop(6).Element(ComposeStampSection);
+                col.Item().PaddingTop(6).Element(ComposeSealsAndQr);
+                col.Item().PaddingTop(4).Element(ComposeCadenaOriginal);
+                col.Item().PaddingTop(3).Text(t =>
+                {
+                    t.Span("No.Certificado: ").Bold().FontSize(DataFont);
+                    t.Span(_d.CertifierCertNo).FontSize(DataFont);
+                });
             });
 
             page.Footer().Element(ComposeFooter);
         });
     }
 
-    // ─── Header ────────────────────────────────────────────────────────────────
+    // ─── Company Header ───────────────────────────────────────────────────────
 
-    private void ComposeHeader(IContainer container)
+    private void ComposeCompanyHeader(IContainer container)
     {
-        container.Border(0.5f).BorderColor(BorderGray).Table(table =>
+        container.Row(row =>
         {
-            table.ColumnsDefinition(c =>
+            row.RelativeItem().Column(col =>
             {
-                c.RelativeColumn(55);
-                c.RelativeColumn(45);
+                col.Item().Text(t =>
+                    t.Span(_d.IssuerName).Bold().FontSize(LargeFont));
+                col.Item().PaddingTop(2).Text(t =>
+                    t.Span($"RFC: {_d.IssuerTaxId}").FontSize(MediumFont));
+                col.Item().Text(t =>
+                    t.Span($"{_d.IssuerTaxRegimeCode} - {CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)}")
+                        .FontSize(SmallFont).FontColor("#444444"));
             });
 
-            // Left: issuer + receiver
-            table.Cell().BorderRight(0.5f).BorderColor(BorderGray).Column(col =>
-            {
-                col.Item().Background(NavyBlue).Padding(4)
-                    .Text("EMISOR").FontColor(Colors.White).Bold().FontSize(SmallFont);
-
-                col.Item().Padding(4).Column(inner =>
-                {
-                    inner.Item().LabelValue("RFC", _d.IssuerTaxId);
-                    inner.Item().LabelValue("Razón social", _d.IssuerName);
-                    inner.Item().LabelValue("Régimen fiscal",
-                        $"{_d.IssuerTaxRegimeCode} - {CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)}");
-                });
-
-                col.Item().Background(NavyBlue).Padding(4)
-                    .Text("RECEPTOR").FontColor(Colors.White).Bold().FontSize(SmallFont);
-
-                col.Item().Padding(4).Column(inner =>
-                {
-                    inner.Item().LabelValue("RFC", _d.ReceiverTaxId);
-                    inner.Item().LabelValue("Razón social", _d.ReceiverName);
-                    inner.Item().LabelValue("Código postal", _d.ReceiverPostalCode);
-                    inner.Item().LabelValue("Régimen fiscal",
-                        $"{_d.ReceiverTaxRegimeCode} - {CfdiCatalogs.TaxRegimeName(_d.ReceiverTaxRegimeCode)}");
-                    inner.Item().LabelValue("Uso del CFDI",
-                        $"{_d.CfdiUsageCode} - {CfdiCatalogs.CfdiUsageName(_d.CfdiUsageCode)}");
-                });
-            });
-
-            // Right: CFDI metadata
-            table.Cell().Column(col =>
-            {
-                col.Item().Background(NavyBlue).Padding(4)
-                    .Text("DATOS DEL COMPROBANTE").FontColor(Colors.White).Bold().FontSize(SmallFont);
-
-                col.Item().Padding(4).Column(inner =>
-                {
-                    inner.Item().LabelValue("Folio fiscal (UUID)",
-                        _d.FolioFiscal.ToString().ToUpperInvariant());
-
-                    var seriesFolio = string.Join(" / ",
-                        new[] { _d.Serie, _d.Folio }.Where(s => !string.IsNullOrWhiteSpace(s)));
-                    if (!string.IsNullOrWhiteSpace(seriesFolio))
-                        inner.Item().LabelValue("Serie / Folio", seriesFolio);
-
-                    inner.Item().LabelValue("No. serie del CSD", _d.NoCertificado);
-                    inner.Item().LabelValue("No. serie del certif. SAT", _d.CertifierCertNo);
-                    inner.Item().LabelValue("Lugar de expedición",
-                        $"C.P. {_d.IssuePostalCode}");
-                    inner.Item().LabelValue("Fecha y hora de emisión",
-                        _d.IssuedAt.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture));
-                    inner.Item().LabelValue("Fecha y hora de certificación",
-                        _d.StampedAt.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture));
-                    inner.Item().LabelValue("Efecto del comprobante",
-                        $"{_d.VoucherTypeCode} - {CfdiCatalogs.VoucherTypeName(_d.VoucherTypeCode)}");
-                    inner.Item().LabelValue("Exportación",
-                        $"{_d.ExportCode} - {CfdiCatalogs.ExportName(_d.ExportCode)}");
-                    inner.Item().LabelValue("Versión CFDI", _d.CfdiVersion);
-
-                    if (_d.ExchangeRate.HasValue && _d.Currency != "MXN")
-                        inner.Item().LabelValue("Tipo de cambio",
-                            _d.ExchangeRate.Value.ToString("F6", CultureInfo.InvariantCulture));
-                });
-            });
+            if (_topLogo is not null)
+                row.ConstantItem(180).MaxHeight(70).Image(_topLogo).FitArea();
         });
     }
 
-    // ─── Conceptos ─────────────────────────────────────────────────────────────
+    // ─── Info tables ─────────────────────────────────────────────────────────
 
-    private void ComposeConceptos(IContainer container)
+    private void ComposeInfoTables(IContainer container)
     {
         container.Column(col =>
         {
-            col.Item().Background(MediumBlue).Padding(4)
-                .Text("CONCEPTOS").FontColor(Colors.White).Bold().FontSize(SmallFont);
-
-            col.Item().Border(0.5f).BorderColor(BorderGray).Table(table =>
+            // Band 1: Folio Fiscal | No. Certificado | Fecha | Folio
+            col.Item().Table(t =>
             {
-                table.ColumnsDefinition(c =>
+                t.ColumnsDefinition(c =>
                 {
-                    c.RelativeColumn(8);
-                    c.RelativeColumn(7);
-                    c.RelativeColumn(5);
-                    c.RelativeColumn(5);
-                    c.RelativeColumn(6);
-                    c.RelativeColumn(9);
-                    c.RelativeColumn(9);
-                    c.RelativeColumn(8);
-                    c.RelativeColumn(7);
+                    c.RelativeColumn(3);
+                    c.RelativeColumn(3);
+                    c.RelativeColumn(2);
+                    c.RelativeColumn(1);
                 });
+                t.Cell().TH("FOLIO FISCAL");
+                t.Cell().TH("NO. CERTIFICADO");
+                t.Cell().TH("FECHA");
+                t.Cell().TH("FOLIO");
 
-                table.Header(h =>
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont))
+                    .Text(_d.FolioFiscal.ToString().ToUpperInvariant());
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont))
+                    .Text(_d.CertifierCertNo);
+                t.Cell().TD().AlignCenter()
+                    .Text(_d.IssuedAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
+                t.Cell().TD().AlignCenter()
+                    .Text(_d.Folio ?? "-");
+            });
+
+            // Band 2: Tipo Comprobante | Régimen Fiscal | Lugar Expedición
+            col.Item().PaddingTop(1).Table(t =>
+            {
+                t.ColumnsDefinition(c =>
                 {
-                    foreach (var header in ConceptosHeaders)
-                    {
-                        h.Cell().Background(LightBlue).BorderBottom(0.5f).BorderColor(BorderGray)
-                            .Padding(3).Text(header).FontSize(LabelFont).Bold().AlignCenter();
-                    }
+                    c.RelativeColumn();
+                    c.RelativeColumn();
+                    c.RelativeColumn();
                 });
+                t.Cell().TH("TIPO DE COMPROBANTE");
+                t.Cell().TH("RÉGIMEN FISCAL");
+                t.Cell().TH("LUGAR DE EXPEDICIÓN");
 
-                foreach (var (item, idx) in _d.LineItems.Select((x, i) => (x, i)))
+                t.Cell().TD().AlignCenter()
+                    .Text($"{CfdiCatalogs.VoucherTypeName(_d.VoucherTypeCode)} ({_d.VoucherTypeCode})");
+                t.Cell().TD().AlignCenter().DefaultTextStyle(s => s.FontSize(SmallFont))
+                    .Text($"{CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)} ({_d.IssuerTaxRegimeCode})");
+                t.Cell().TD().AlignCenter()
+                    .Text(_d.IssuePostalCode);
+            });
+
+            // Band 3: Nombre del Cliente | RFC del Cliente | Uso de CFDI
+            col.Item().PaddingTop(1).Table(t =>
+            {
+                t.ColumnsDefinition(c =>
                 {
-                    string bg = idx % 2 == 0 ? Colors.White : LightGray;
+                    c.RelativeColumn(2);
+                    c.RelativeColumn(1);
+                    c.RelativeColumn(2);
+                });
+                t.Cell().TH("NOMBRE DEL CLIENTE");
+                t.Cell().TH("R.F.C. DEL CLIENTE");
+                t.Cell().TH("USO DE CFDI");
 
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(item.ProductServiceCode).FontSize(SmallFont).AlignCenter();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(item.ItemNumber ?? string.Empty).FontSize(SmallFont).AlignCenter();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(FormatDecimal(item.Quantity)).FontSize(SmallFont).AlignRight();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(item.UnitCode).FontSize(SmallFont).AlignCenter();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(item.Unit ?? string.Empty).FontSize(SmallFont).AlignCenter();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(FormatMoney(item.UnitValue)).FontSize(SmallFont).AlignRight();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(FormatMoney(item.Amount)).FontSize(SmallFont).AlignRight();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2)
-                        .Text(item.Discount.HasValue ? FormatMoney(item.Discount.Value) : string.Empty)
-                        .FontSize(SmallFont).AlignRight();
-                    table.Cell().Background(bg).BorderBottom(0.3f).BorderColor(BorderGray)
-                        .Padding(2).Text(item.TaxObjectCode).FontSize(SmallFont).AlignCenter();
-
-                    // Description row spanning all columns
-                    table.Cell().ColumnSpan(9).Background(bg).BorderBottom(0.5f).BorderColor(BorderGray)
-                        .PaddingLeft(6).PaddingRight(2).PaddingBottom(2)
-                        .Text(item.Description).FontSize(SmallFont).Italic();
-
-                    // Per-item tax sub-table
-                    if (item.Taxes.Count > 0)
-                    {
-                        table.Cell().ColumnSpan(9).Background(bg).BorderBottom(0.5f).BorderColor(BorderGray)
-                            .PaddingLeft(10).PaddingRight(4).PaddingBottom(3)
-                            .Element(cell => ComposeItemTaxes(cell, item.Taxes));
-                    }
-                }
+                t.Cell().TD().Text(_d.ReceiverName);
+                t.Cell().TD().AlignCenter().Text(_d.ReceiverTaxId);
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont))
+                    .Text($"{CfdiCatalogs.CfdiUsageName(_d.CfdiUsageCode)} ({_d.CfdiUsageCode})");
             });
         });
     }
 
-    private static void ComposeItemTaxes(IContainer container, IReadOnlyList<CfdiItemTax> taxes)
+    // ─── Conceptos ───────────────────────────────────────────────────────────
+
+    private void ComposeConceptos(IContainer container)
     {
-        container.Table(table =>
+        container.Table(t =>
         {
-            table.ColumnsDefinition(c =>
+            t.ColumnsDefinition(c =>
             {
-                c.RelativeColumn(12);
+                c.RelativeColumn(9);
+                c.RelativeColumn(5);
+                c.RelativeColumn(11);
+                c.RelativeColumn(26);
+                c.RelativeColumn(11);
+                c.RelativeColumn(16);
                 c.RelativeColumn(10);
-                c.RelativeColumn(10);
-                c.RelativeColumn(15);
-                c.RelativeColumn(15);
             });
 
-            table.Header(h =>
+            t.Header(h =>
             {
-                foreach (var hdr in TaxHeaders)
-                {
-                    h.Cell().Background("#e8f0f8").Padding(2)
-                        .Text(hdr).FontSize(LabelFont).Bold().AlignCenter();
-                }
+                h.Cell().TH("CLAVE PROD/SERV");
+                h.Cell().TH("CANTIDAD");
+                h.Cell().TH("UNIDAD");
+                h.Cell().TH("DESCRIPCIÓN");
+                h.Cell().TH("VALOR UNITARIO");
+                h.Cell().TH("IMPUESTO");
+                h.Cell().TH("IMPORTE");
             });
 
-            foreach (var tax in taxes)
+            foreach (var item in _d.LineItems)
             {
-                var label = $"{(tax.IsTransfer ? "Traslado" : "Retención")} {CfdiCatalogs.TaxName(tax.TaxCode)}";
-                table.Cell().Padding(2).Text(label).FontSize(LabelFont).AlignCenter();
-                table.Cell().Padding(2).Text(tax.TaxFactor).FontSize(LabelFont).AlignCenter();
-                table.Cell().Padding(2)
-                    .Text(tax.Rate.HasValue ? FormatRate(tax.Rate.Value) : "Exento")
-                    .FontSize(LabelFont).AlignRight();
-                table.Cell().Padding(2).Text(FormatMoney(tax.Base)).FontSize(LabelFont).AlignRight();
-                table.Cell().Padding(2)
-                    .Text(tax.Amount.HasValue ? FormatMoney(tax.Amount.Value) : string.Empty)
-                    .FontSize(LabelFont).AlignRight();
+                var unitDisplay = string.IsNullOrWhiteSpace(item.Unit)
+                    ? item.UnitCode
+                    : $"{item.UnitCode} - {item.Unit}";
+
+                t.Cell().TD().AlignCenter().Text(item.ProductServiceCode);
+                t.Cell().TD().AlignCenter().Text(FormatQuantity(item.Quantity));
+                t.Cell().TD().AlignCenter().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(unitDisplay);
+                t.Cell().TD().Text(item.Description);
+                t.Cell().TD().AlignRight().Text($"${FormatMoney(item.UnitValue)}");
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(BuildTaxText(item.Taxes));
+                t.Cell().TD().AlignRight().Text($"${FormatMoney(item.Amount)}");
             }
         });
     }
 
-    // ─── Totals ────────────────────────────────────────────────────────────────
+    // ─── Totals ───────────────────────────────────────────────────────────────
 
     private void ComposeTotals(IContainer container)
     {
-        container.Row(row =>
+        var totalWords = SpanishAmountWords.Convert(_d.Total);
+
+        var ivaTransferred = _d.InvoiceTaxes
+            .Where(t => t.IsTransfer && t.TaxCode == "002")
+            .Sum(t => t.Amount ?? 0m);
+
+        var isrRetained = _d.InvoiceTaxes
+            .Where(t => !t.IsTransfer && t.TaxCode == "001")
+            .Sum(t => t.Amount ?? 0m);
+
+        var ivaRetained = _d.InvoiceTaxes
+            .Where(t => !t.IsTransfer && t.TaxCode == "002")
+            .Sum(t => t.Amount ?? 0m);
+
+        var paymentScheme = !string.IsNullOrWhiteSpace(_d.PaymentSchemeCode)
+            ? $"{CfdiCatalogs.PaymentSchemeName(_d.PaymentSchemeCode)} ({_d.PaymentSchemeCode})"
+            : "-";
+
+        var paymentMethod = !string.IsNullOrWhiteSpace(_d.PaymentMethodCode)
+            ? $"{CfdiCatalogs.PaymentMethodName(_d.PaymentMethodCode)} ({_d.PaymentMethodCode})"
+            : "-";
+
+        container.Table(t =>
         {
-            // Left: payment info
-            row.RelativeItem(55).Border(0.5f).BorderColor(BorderGray).Column(col =>
+            t.ColumnsDefinition(c =>
             {
-                col.Item().Background(MediumBlue).Padding(4)
-                    .Text("INFORMACIÓN DE PAGO").FontColor(Colors.White).Bold().FontSize(SmallFont);
-
-                col.Item().Padding(4).Column(inner =>
-                {
-                    inner.Item().LabelValue("Moneda",
-                        $"{_d.Currency} - {CfdiCatalogs.CurrencyName(_d.Currency)}");
-
-                    if (!string.IsNullOrWhiteSpace(_d.PaymentMethodCode))
-                        inner.Item().LabelValue("Forma de pago",
-                            $"{_d.PaymentMethodCode} - {CfdiCatalogs.PaymentMethodName(_d.PaymentMethodCode)}");
-
-                    if (!string.IsNullOrWhiteSpace(_d.PaymentSchemeCode))
-                        inner.Item().LabelValue("Método de pago",
-                            $"{_d.PaymentSchemeCode} - {CfdiCatalogs.PaymentSchemeName(_d.PaymentSchemeCode)}");
-                });
+                c.RelativeColumn(12);
+                c.RelativeColumn(35);
+                c.RelativeColumn(10);
+                c.RelativeColumn(12);
             });
 
-            row.ConstantItem(8);
+            // Row 1: Total con Letra | words | SubTotal | amount
+            t.Cell().TH("TOTAL CON LETRA");
+            t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(totalWords);
+            t.Cell().TH("SubTotal");
+            t.Cell().TD().AlignRight().Text($"${FormatMoney(_d.SubTotal)}");
 
-            // Right: amounts
-            row.RelativeItem(37).Border(0.5f).BorderColor(BorderGray).Column(col =>
+            // Row 2: Moneda | currency | IVA | amount
+            t.Cell().TH("MONEDA");
+            t.Cell().TD().AlignCenter().Text(_d.Currency);
+            t.Cell().TH("I.V.A.");
+            t.Cell().TD().AlignRight().Text($"${FormatMoney(ivaTransferred)}");
+
+            // Optional retention row
+            if (isrRetained > 0 || ivaRetained > 0)
             {
-                col.Item().Background(MediumBlue).Padding(4)
-                    .Text("IMPORTES").FontColor(Colors.White).Bold().FontSize(SmallFont);
+                var retLabel = isrRetained > 0 ? "ISR Retenido" : "IVA Retenido";
+                var retAmount = isrRetained > 0 ? isrRetained : ivaRetained;
 
-                col.Item().Table(t =>
-                {
-                    t.ColumnsDefinition(c =>
-                    {
-                        c.RelativeColumn();
-                        c.ConstantColumn(75);
-                    });
+                t.Cell().TH("MÉTODO DE PAGO");
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(paymentScheme);
+                t.Cell().TH(retLabel);
+                t.Cell().TD().AlignRight().Text($"${FormatMoney(retAmount)}");
+            }
+            else
+            {
+                t.Cell().TH("MÉTODO DE PAGO");
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(paymentScheme);
+                t.Cell().EmptyTD();
+                t.Cell().EmptyTD();
+            }
 
-                    void AddRow(string label, string value, bool bold = false)
-                    {
-                        if (bold)
-                        {
-                            t.Cell().BorderBottom(0.3f).BorderColor(BorderGray)
-                                .PaddingLeft(6).PaddingVertical(2).Text(label).Bold().FontSize(NormalFont);
-                            t.Cell().BorderBottom(0.3f).BorderColor(BorderGray)
-                                .PaddingRight(6).PaddingVertical(2).Text(value).Bold().FontSize(NormalFont).AlignRight();
-                        }
-                        else
-                        {
-                            t.Cell().BorderBottom(0.3f).BorderColor(BorderGray)
-                                .PaddingLeft(6).PaddingVertical(2).Text(label).FontSize(NormalFont);
-                            t.Cell().BorderBottom(0.3f).BorderColor(BorderGray)
-                                .PaddingRight(6).PaddingVertical(2).Text(value).FontSize(NormalFont).AlignRight();
-                        }
-                    }
-
-                    AddRow("Subtotal", FormatMoney(_d.SubTotal));
-
-                    if (_d.Discount.HasValue && _d.Discount.Value != 0)
-                        AddRow("Descuento", $"- {FormatMoney(_d.Discount.Value)}");
-
-                    foreach (var tax in _d.InvoiceTaxes)
-                    {
-                        var rateLabel = tax.Rate.HasValue ? $" ({FormatRate(tax.Rate.Value)})" : " (Exento)";
-                        var kind = tax.IsTransfer ? "Traslado" : "Retención";
-                        AddRow($"{CfdiCatalogs.TaxName(tax.TaxCode)} {kind}{rateLabel}",
-                            tax.Amount.HasValue ? FormatMoney(tax.Amount.Value) : "-");
-                    }
-
-                    AddRow("Total", FormatMoney(_d.Total), bold: true);
-                });
-            });
+            // Last row: Forma de pago | value | Total | amount
+            t.Cell().TH("FORMA DE PAGO");
+            t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(paymentMethod);
+            t.Cell().TH("Total");
+            t.Cell().TD().AlignRight().Text(t2 =>
+                t2.Span($"${FormatMoney(_d.Total)}").Bold());
         });
     }
 
-    // ─── Seals ─────────────────────────────────────────────────────────────────
+    // ─── Seals + QR ──────────────────────────────────────────────────────────
 
-    private void ComposeSeals(IContainer container)
-    {
-        container.Column(col =>
-        {
-            col.Item().Border(0.5f).BorderColor(BorderGray).Column(inner =>
-            {
-                inner.Item().Background(LightBlue).Padding(3)
-                    .Text("Sello digital del CFDI").FontSize(SmallFont).Bold();
-                inner.Item().Padding(3).Text(t =>
-                {
-                    t.Span(_d.CfdiSeal).FontSize(6f).FontFamily("Courier New");
-                });
-            });
-
-            col.Item().PaddingTop(4).Border(0.5f).BorderColor(BorderGray).Column(inner =>
-            {
-                inner.Item().Background(LightBlue).Padding(3)
-                    .Text("Sello digital del SAT").FontSize(SmallFont).Bold();
-                inner.Item().Padding(3).Text(t =>
-                {
-                    t.Span(_d.SatSeal).FontSize(6f).FontFamily("Courier New");
-                });
-            });
-        });
-    }
-
-    // ─── Stamp section (QR + certifier info) ───────────────────────────────────
-
-    private void ComposeStampSection(IContainer container)
+    private void ComposeSealsAndQr(IContainer container)
     {
         var qrBytes = GenerateQrCodePng(_qrUrl);
 
-        container.Border(0.5f).BorderColor(BorderGray).Row(row =>
+        container.Row(row =>
         {
-            // QR code image
-            row.ConstantItem(85).Padding(4).Image(qrBytes);
-
-            // Certifier info
-            row.RelativeItem().Padding(4).Column(col =>
+            row.RelativeItem().Column(col =>
             {
-                col.Item().Background(LightBlue).Padding(2)
-                    .Text("Información del timbre").FontSize(SmallFont).Bold();
+                col.Item().Text(t => t.Span("Sello del Emisor").Bold().FontSize(DataFont));
+                col.Item().PaddingTop(1)
+                    .DefaultTextStyle(s => s.FontSize(SealFont).FontFamily("Courier New"))
+                    .Text(_d.CfdiSeal);
 
-                col.Item().PaddingTop(3).Column(inner =>
+                col.Item().PaddingTop(5).Text(t => t.Span("Sello del SAT").Bold().FontSize(DataFont));
+                col.Item().PaddingTop(1)
+                    .DefaultTextStyle(s => s.FontSize(SealFont).FontFamily("Courier New"))
+                    .Text(_d.SatSeal);
+            });
+
+            row.ConstantItem(90).PaddingLeft(6).Width(80).Height(80).Image(qrBytes);
+        });
+    }
+
+    private void ComposeCadenaOriginal(IContainer container)
+    {
+        container.Column(col =>
+        {
+            col.Item().Text(t =>
+                t.Span("Cadena Original del complemento de certificación digital del SAT")
+                    .Bold().FontSize(DataFont));
+            col.Item().PaddingTop(1)
+                .DefaultTextStyle(s => s.FontSize(SealFont).FontFamily("Courier New"))
+                .Text(_cadenaOriginal);
+        });
+    }
+
+    // ─── Footer ───────────────────────────────────────────────────────────────
+
+    private void ComposeFooter(IContainer container)
+    {
+        container.Column(col =>
+        {
+            col.Item().Row(row =>
+            {
+                row.RelativeItem().Column(inner =>
                 {
-                    inner.Item().LabelValue("RFC proveedor de certificación", _d.CertifierTaxId);
-                    inner.Item().LabelValue("No. serie certificado SAT", _d.CertifierCertNo);
-                    inner.Item().LabelValue("Fecha y hora de certificación",
-                        _d.StampedAt.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture));
-                    inner.Item().LabelValue("Folio fiscal (UUID)",
-                        _d.FolioFiscal.ToString().ToUpperInvariant());
-                    inner.Item().PaddingTop(4).Text(t =>
-                    {
-                        t.Span("Verificar en: ").FontSize(LabelFont).Bold();
-                        t.Span(_qrUrl).FontSize(LabelFont).FontColor(MediumBlue);
-                    });
+                    inner.Item().Text(t => t.Span(_d.IssuerName).Bold().FontSize(SmallFont));
+                    inner.Item().Text(t => t.Span($"RFC: {_d.IssuerTaxId}").FontSize(SmallFont));
+                    if (!string.IsNullOrWhiteSpace(_branding.Phone))
+                        inner.Item().Text(t => t.Span($"TEL. {_branding.Phone}").FontSize(SmallFont));
+                    if (!string.IsNullOrWhiteSpace(_branding.Email))
+                        inner.Item().Text(t =>
+                            t.Span(_branding.Email!.ToUpperInvariant()).FontSize(SmallFont));
+                    if (!string.IsNullOrWhiteSpace(_branding.Address))
+                        inner.Item().Text(t =>
+                            t.Span(_branding.Address!.ToUpperInvariant()).FontSize(SmallFont));
+                });
+
+                if (_bottomLogo is not null)
+                    row.ConstantItem(160).MaxHeight(50).Image(_bottomLogo).FitArea();
+            });
+
+            col.Item().PaddingTop(3).Row(row =>
+            {
+                row.RelativeItem().Text(t =>
+                {
+                    t.Span("Este documento es una representación impresa de un CFDI.")
+                        .FontSize(SmallFont).Italic();
+                    if (!string.IsNullOrWhiteSpace(_d.PaymentSchemeCode))
+                        t.Span("  Efectos Fiscales al Pago.").FontSize(SmallFont).Italic();
+                });
+                row.AutoItem().Text(t =>
+                {
+                    t.Span("Página ").FontSize(SmallFont);
+                    t.CurrentPageNumber().FontSize(SmallFont);
+                    t.Span(" de ").FontSize(SmallFont);
+                    t.TotalPages().FontSize(SmallFont);
                 });
             });
         });
     }
 
-    // ─── Footer ────────────────────────────────────────────────────────────────
-
-    private static void ComposeFooter(IContainer container)
-    {
-        container.BorderTop(0.5f).BorderColor(BorderGray).PaddingTop(4).Row(row =>
-        {
-            row.RelativeItem().Text(t =>
-            {
-                t.Span("Este documento es una representación impresa de un CFDI")
-                    .FontSize(LabelFont).Italic();
-            });
-
-            row.AutoItem().Text(t =>
-            {
-                t.Span("Página ").FontSize(LabelFont);
-                t.CurrentPageNumber().FontSize(LabelFont);
-                t.Span(" de ").FontSize(LabelFont);
-                t.TotalPages().FontSize(LabelFont);
-            });
-        });
-    }
-
-    // ─── Helpers ───────────────────────────────────────────────────────────────
+    // ─── Helpers ─────────────────────────────────────────────────────────────
 
     private static string FormatMoney(decimal value) =>
         value.ToString("N2", CultureInfo.InvariantCulture);
 
-    private static string FormatDecimal(decimal value) =>
-        value.ToString("G", CultureInfo.InvariantCulture);
+    private static string FormatQuantity(decimal value) =>
+        value == Math.Truncate(value)
+            ? ((long)value).ToString(CultureInfo.InvariantCulture)
+            : value.ToString("G", CultureInfo.InvariantCulture);
 
-    private static string FormatRate(decimal rate) =>
-        (rate * 100m).ToString("G8", CultureInfo.InvariantCulture).TrimEnd('0').TrimEnd('.') + "%";
+    private static string BuildTaxText(IReadOnlyList<CfdiItemTax> taxes)
+    {
+        if (taxes.Count == 0) return string.Empty;
+        var sb = new StringBuilder();
+        foreach (var tax in taxes)
+        {
+            if (sb.Length > 0) sb.Append('\n');
+            var name = CfdiCatalogs.TaxName(tax.TaxCode);
+            if (tax.Rate.HasValue && tax.Amount.HasValue)
+            {
+                var rate = tax.Rate.Value.ToString("F6", CultureInfo.InvariantCulture);
+                var amount = FormatMoney(tax.Amount.Value);
+                sb.Append(CultureInfo.InvariantCulture,
+                    $"{tax.TaxCode} - {name}(%{rate}) - ${amount}");
+            }
+            else
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"{tax.TaxCode} - {name} (Exento)");
+            }
+        }
+        return sb.ToString();
+    }
 
     private static string BuildQrUrl(CfdiPdfData data)
     {
-        var lastEight = data.CfdiSeal.Length >= 8
-            ? data.CfdiSeal[^8..]
-            : data.CfdiSeal;
-
+        var lastEight = data.CfdiSeal.Length >= 8 ? data.CfdiSeal[^8..] : data.CfdiSeal;
         return "https://verificacfdi.facturaelectronica.sat.gob.mx/default.aspx" +
                $"?id={data.FolioFiscal}" +
                $"&re={Uri.EscapeDataString(data.IssuerTaxId)}" +
                $"&rr={Uri.EscapeDataString(data.ReceiverTaxId)}" +
                $"&tt={data.Total.ToString("F6", CultureInfo.InvariantCulture)}" +
                $"&fe={Uri.EscapeDataString(lastEight)}";
+    }
+
+    private static string BuildCadenaOriginal(CfdiPdfData data)
+    {
+        var fecha = data.StampedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+        return $"||1.1|{data.FolioFiscal}|{fecha}|{data.CertifierTaxId}" +
+               $"|{data.CertifierCertNo}|{data.CfdiSealInTimbre}||";
     }
 
     private static byte[] GenerateQrCodePng(string content)
@@ -464,15 +433,26 @@ internal sealed class CfdiInvoiceDocument : IDocument
     }
 }
 
-// File-scoped extension to keep label/value rendering DRY
-file static class ContainerLabelExtensions
+// ─── Cell style helpers ───────────────────────────────────────────────────────
+
+file static class CfdiCellStyles
 {
-    internal static void LabelValue(this IContainer container, string label, string value)
-    {
-        container.Column(col =>
-        {
-            col.Item().Text(label).FontSize(6f).FontColor("#555555");
-            col.Item().PaddingBottom(2).Text(value).FontSize(7.5f);
-        });
-    }
+    private const string DarkHeader = "#1F3864";
+    private const string BorderGray = "#808080";
+
+    /// <summary>Header cell: dark background, white bold centered text.</summary>
+    internal static void TH(this IContainer cell, string label) =>
+        cell.Background(DarkHeader)
+            .Border(0.5f).BorderColor(BorderGray)
+            .Padding(4)
+            .AlignCenter()
+            .Text(t => t.Span(label).FontColor(Colors.White).Bold().FontSize(7.5f));
+
+    /// <summary>Data cell: white background, bordered.</summary>
+    internal static IContainer TD(this IContainer cell) =>
+        cell.Background(Colors.White).Border(0.5f).BorderColor(BorderGray).Padding(4);
+
+    /// <summary>Empty data cell (no content).</summary>
+    internal static void EmptyTD(this IContainer cell) =>
+        cell.Background(Colors.White).Border(0.5f).BorderColor(BorderGray).Padding(4).Text(" ");
 }

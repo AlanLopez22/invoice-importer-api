@@ -27,4 +27,11 @@
 	  <ProjectReference Include="..\InvoiceImporter.Features\InvoiceImporter.Features.csproj" />
 	  <ProjectReference Include="..\InvoiceImporter.Storage\InvoiceImporter.Storage.csproj" />
 	</ItemGroup>
+
+	<ItemGroup>
+	  <Content Include="Assets\*.png">
+	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+	    <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+	  </Content>
+	</ItemGroup>
 </Project>

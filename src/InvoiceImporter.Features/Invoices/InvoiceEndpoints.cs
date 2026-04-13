@@ -1,7 +1,9 @@
+using InvoiceImporter.Features.Invoices.Download;
 using InvoiceImporter.Features.Invoices.GeneratePdf;
 using InvoiceImporter.Features.Invoices.GetById;
 using InvoiceImporter.Features.Invoices.Import;
 using InvoiceImporter.Features.Invoices.List;
+using InvoiceImporter.Features.Invoices.Send;
 
 namespace InvoiceImporter.Features.Invoices;
 
@@ -44,6 +46,56 @@ public class InvoiceEndpoints : IEndpointDefinition
                 return result.ToMinimalApiResult();
             })
             .WithName("GenerateInvoicePdf")
+            .WithTags("Invoices");
+
+        group.MapGet("{id:guid}/download/xml",
+            [EndpointSummary("Download invoice XML")]
+            [EndpointDescription("Streams the original CFDI 4.0 XML file stored for this invoice.")]
+            async (Guid id, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var result = await dispatcher.Query(
+                    new DownloadInvoiceFileQuery(id, InvoiceFileType.Xml), ct);
+
+                return result.IsSuccess
+                    ? Results.File(result.Value!.Content, result.Value.ContentType,
+                        result.Value.FileName)
+                    : ((Result)result).ToMinimalApiResult();
+            })
+            .WithName("DownloadInvoiceXml")
+            .WithTags("Invoices")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("{id:guid}/download/pdf",
+            [EndpointSummary("Download invoice PDF")]
+            [EndpointDescription("Streams the generated CFDI PDF for this invoice. Generate it first via POST /{id}/pdf.")]
+            async (Guid id, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var result = await dispatcher.Query(
+                    new DownloadInvoiceFileQuery(id, InvoiceFileType.Pdf), ct);
+
+                return result.IsSuccess
+                    ? Results.File(result.Value!.Content, result.Value.ContentType,
+                        result.Value.FileName)
+                    : ((Result)result).ToMinimalApiResult();
+            })
+            .WithName("DownloadInvoicePdf")
+            .WithTags("Invoices")
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPost("{id:guid}/send",
+            [EndpointSummary("Send invoice by email")]
+            [EndpointDescription("Emails the CFDI invoice to the specified recipient with XML and/or PDF attachments.")]
+            async (Guid id, SendInvoiceRequest request, IDispatcher dispatcher, CancellationToken ct) =>
+            {
+                var command = new SendInvoiceCommand(
+                    id,
+                    request.RecipientEmail,
+                    request.AttachXml,
+                    request.AttachPdf);
+                var result = await dispatcher.Send(command, ct);
+                return result.ToMinimalApiResult();
+            })
+            .WithName("SendInvoice")
             .WithTags("Invoices");
 
         group.MapPost("import",
