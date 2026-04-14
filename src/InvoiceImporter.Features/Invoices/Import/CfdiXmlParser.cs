@@ -61,7 +61,7 @@ internal static class CfdiXmlParser
             ?.Element(Tfd + "TimbreFiscalDigital")
             ?? throw new InvalidOperationException("Missing tfd:TimbreFiscalDigital element.");
 
-        var lineItems = comprobante
+        var lineItems = (comprobante.Element(Cfdi + "Conceptos") ?? comprobante)
             .Elements(Cfdi + "Concepto")
             .Select(ParseLineItem)
             .ToList();

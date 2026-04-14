@@ -8,11 +8,14 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <!-- CA1707: Test method names use underscores by convention -->
-    <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <!-- CA1507: nameof cannot reference parameters of external methods in WithParameterName assertions -->
+    <NoWarn>$(NoWarn);CA1707;CA1507</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="FluentAssertions" />
+    <PackageReference Include="FluentValidation" />
+<PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MimeKit" />
     <PackageReference Include="NSubstitute" />
@@ -24,8 +27,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\InvoiceImporter.SharedKernel\InvoiceImporter.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\src\InvoiceImporter.Data\InvoiceImporter.Data.csproj" />
     <ProjectReference Include="..\..\src\InvoiceImporter.Features\InvoiceImporter.Features.csproj" />
+    <ProjectReference Include="..\..\src\InvoiceImporter.Notification\InvoiceImporter.Notification.csproj" />
+    <ProjectReference Include="..\..\src\InvoiceImporter.SharedKernel\InvoiceImporter.SharedKernel.csproj" />
   </ItemGroup>
 
 </Project>
