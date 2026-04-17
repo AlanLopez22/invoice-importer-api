@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using InvoiceImporter.Features.Invoices.Import;
 using QRCoder;
@@ -77,21 +77,26 @@ internal sealed class CfdiInvoiceDocument : IDocument
 
     private void ComposeCompanyHeader(IContainer container)
     {
-        container.Row(row =>
+        container.Layers(layers =>
         {
-            row.RelativeItem().Column(col =>
-            {
-                col.Item().Text(t =>
-                    t.Span(_d.IssuerName).Bold().FontSize(LargeFont));
-                col.Item().PaddingTop(2).Text(t =>
-                    t.Span($"RFC: {_d.IssuerTaxId}").FontSize(MediumFont));
-                col.Item().Text(t =>
-                    t.Span($"{_d.IssuerTaxRegimeCode} - {CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)}")
-                        .FontSize(SmallFont).FontColor("#444444"));
-            });
-
             if (_topLogo is not null)
-                row.ConstantItem(180).MaxHeight(70).Image(_topLogo).FitArea();
+            {
+                layers.Layer().AlignLeft().PaddingTop(20).Width(200).Image(_topLogo).FitArea();
+            }
+
+            layers.PrimaryLayer().MinHeight(70).Column(col =>
+            {
+                var displayName = !string.IsNullOrWhiteSpace(_branding.CompanyName)
+                    ? _branding.CompanyName!
+                    : _d.IssuerName;
+
+                col.Item().Text(t =>
+                    t.Span(displayName).Bold().FontSize(LargeFont));
+                col.Item().PaddingTop(1).Text(t =>
+                    t.Span(_d.IssuerName).FontSize(MediumFont));
+                col.Item().PaddingTop(1).Text(t =>
+                    t.Span($"RFC: {_d.IssuerTaxId}").FontSize(MediumFont));
+            });
         });
     }
 
@@ -337,20 +342,21 @@ internal sealed class CfdiInvoiceDocument : IDocument
             {
                 row.RelativeItem().Column(inner =>
                 {
-                    inner.Item().Text(t => t.Span(_d.IssuerName).Bold().FontSize(SmallFont));
-                    inner.Item().Text(t => t.Span($"RFC: {_d.IssuerTaxId}").FontSize(SmallFont));
                     if (!string.IsNullOrWhiteSpace(_branding.Phone))
-                        inner.Item().Text(t => t.Span($"TEL. {_branding.Phone}").FontSize(SmallFont));
+                        inner.Item().Text(t => t.Span(_branding.Phone).FontSize(SmallFont));
                     if (!string.IsNullOrWhiteSpace(_branding.Email))
                         inner.Item().Text(t =>
                             t.Span(_branding.Email!.ToUpperInvariant()).FontSize(SmallFont));
                     if (!string.IsNullOrWhiteSpace(_branding.Address))
                         inner.Item().Text(t =>
                             t.Span(_branding.Address!.ToUpperInvariant()).FontSize(SmallFont));
+                    inner.Item().Text(t =>
+                        t.Span($"{_d.IssuerTaxRegimeCode} - {CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)}")
+                            .FontSize(SmallFont));
                 });
 
                 if (_bottomLogo is not null)
-                    row.ConstantItem(160).MaxHeight(50).Image(_bottomLogo).FitArea();
+                    row.ConstantItem(220).MaxHeight(150).Image(_bottomLogo).FitArea();
             });
 
             col.Item().PaddingTop(3).Row(row =>
@@ -437,16 +443,16 @@ internal sealed class CfdiInvoiceDocument : IDocument
 
 file static class CfdiCellStyles
 {
-    private const string DarkHeader = "#1F3864";
+    private const string GrayHeader = "#D9D9D9";
     private const string BorderGray = "#808080";
 
-    /// <summary>Header cell: dark background, white bold centered text.</summary>
+    /// <summary>Header cell: light gray background, dark bold centered text.</summary>
     internal static void TH(this IContainer cell, string label) =>
-        cell.Background(DarkHeader)
+        cell.Background(GrayHeader)
             .Border(0.5f).BorderColor(BorderGray)
             .Padding(4)
             .AlignCenter()
-            .Text(t => t.Span(label).FontColor(Colors.White).Bold().FontSize(7.5f));
+            .Text(t => t.Span(label).FontColor(Colors.Black).Bold().FontSize(7.5f));
 
     /// <summary>Data cell: white background, bordered.</summary>
     internal static IContainer TD(this IContainer cell) =>

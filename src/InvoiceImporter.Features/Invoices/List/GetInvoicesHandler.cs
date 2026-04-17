@@ -44,6 +44,7 @@ public class GetInvoicesHandler(ApplicationDbContext dbContext)
                 i.FolioFiscal,
                 i.IssuedAt,
                 i.StampedAt,
+                i.SubTotal,
                 i.Total,
                 i.Currency,
                 i.VoucherType.ToString(),

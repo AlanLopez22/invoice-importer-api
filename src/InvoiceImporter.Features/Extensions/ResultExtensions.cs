@@ -9,12 +9,12 @@ public static class ResultExtensions
 
         return result.Error.ErrorType switch
         {
-            ErrorType.NotFound           => Results.NotFound(result.Error.Description),
-            ErrorType.Conflict           => Results.Conflict(result.Error.Description),
-            ErrorType.Validation         => Results.BadRequest(result.Error.Description),
-            ErrorType.AccessForbidden    => Results.Forbid(),
-            ErrorType.AccessUnAuthorized => Results.Unauthorized(),
-            _                            => Results.Problem(result.Error.Description)
+            ErrorType.NotFound           => Results.Problem(detail: result.Error.Description, statusCode: StatusCodes.Status404NotFound, title: "Not Found"),
+            ErrorType.Conflict           => Results.Problem(detail: result.Error.Description, statusCode: StatusCodes.Status409Conflict, title: "Conflict"),
+            ErrorType.Validation         => Results.Problem(detail: result.Error.Description, statusCode: StatusCodes.Status400BadRequest, title: "Bad Request"),
+            ErrorType.AccessForbidden    => Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden"),
+            ErrorType.AccessUnAuthorized => Results.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Unauthorized"),
+            _                            => Results.Problem(detail: result.Error.Description, statusCode: StatusCodes.Status500InternalServerError, title: "Internal Server Error")
         };
     }
 

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Xml.Linq;
 
@@ -26,7 +26,7 @@ internal static class CfdiXmlParser
 
         return new CfdiInvoiceData(
             CfdiVersion: Attr(comprobante, "Version"),
-            IssuedAt: DateTime.Parse(Attr(comprobante, "Fecha"), CultureInfo.InvariantCulture),
+            IssuedAt: ParseUtc(Attr(comprobante, "Fecha")),
             PaymentMethod: Attr(comprobante, "FormaPago"),
             PaymentSchemeCode: Attr(comprobante, "MetodoPago"),
             SubTotal: decimal.Parse(Attr(comprobante, "SubTotal"), CultureInfo.InvariantCulture),
@@ -40,7 +40,7 @@ internal static class CfdiXmlParser
             ReceiverTaxRegime: Attr(receptor, "RegimenFiscalReceptor"),
             CfdiUsage: Attr(receptor, "UsoCFDI"),
             FolioFiscal: Guid.Parse(Attr(timbre, "UUID")),
-            StampedAt: DateTime.Parse(Attr(timbre, "FechaTimbrado"), CultureInfo.InvariantCulture));
+            StampedAt: ParseUtc(Attr(timbre, "FechaTimbrado")));
     }
 
     internal static CfdiPdfData ParseForPdf(byte[] xmlContent)
@@ -73,7 +73,7 @@ internal static class CfdiXmlParser
             CfdiVersion: Attr(comprobante, "Version"),
             Serie: comprobante.Attribute("Serie")?.Value,
             Folio: comprobante.Attribute("Folio")?.Value,
-            IssuedAt: DateTime.Parse(Attr(comprobante, "Fecha"), CultureInfo.InvariantCulture),
+            IssuedAt: ParseUtc(Attr(comprobante, "Fecha")),
             PaymentMethodCode: comprobante.Attribute("FormaPago")?.Value ?? string.Empty,
             NoCertificado: Attr(comprobante, "NoCertificado"),
             SubTotal: decimal.Parse(Attr(comprobante, "SubTotal"), CultureInfo.InvariantCulture),
@@ -99,7 +99,7 @@ internal static class CfdiXmlParser
             TotalWithheldTaxes: ParseOptionalDecimal(impuestosEl?.Attribute("TotalImpuestosRetenidos")?.Value),
             InvoiceTaxes: invoiceTaxes,
             FolioFiscal: Guid.Parse(Attr(timbre, "UUID")),
-            StampedAt: DateTime.Parse(Attr(timbre, "FechaTimbrado"), CultureInfo.InvariantCulture),
+            StampedAt: ParseUtc(Attr(timbre, "FechaTimbrado")),
             CertifierTaxId: Attr(timbre, "RfcProvCertif"),
             CertifierCertNo: Attr(timbre, "NoCertificadoSAT"),
             CfdiSealInTimbre: Attr(timbre, "SelloCFD"),
@@ -177,6 +177,9 @@ internal static class CfdiXmlParser
 
         return taxes;
     }
+
+    private static DateTime ParseUtc(string value) =>
+        DateTime.SpecifyKind(DateTime.Parse(value, CultureInfo.InvariantCulture), DateTimeKind.Utc);
 
     private static decimal? ParseOptionalDecimal(string? value) =>
         string.IsNullOrWhiteSpace(value)

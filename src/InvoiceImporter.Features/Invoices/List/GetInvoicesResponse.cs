@@ -11,6 +11,7 @@ public record InvoiceListItem(
     Guid FolioFiscal,
     DateTime IssuedAt,
     DateTime StampedAt,
+    decimal SubTotal,
     decimal Total,
     string Currency,
     string VoucherType,
