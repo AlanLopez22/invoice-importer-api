@@ -181,23 +181,23 @@ internal sealed class CfdiInvoiceDocument : IDocument
         {
             t.ColumnsDefinition(c =>
             {
-                c.RelativeColumn(9);
-                c.RelativeColumn(5);
-                c.RelativeColumn(11);
-                c.RelativeColumn(26);
-                c.RelativeColumn(11);
-                c.RelativeColumn(16);
-                c.RelativeColumn(10);
+                c.ConstantColumn(80); // CLAVE PROD/SERV
+                c.ConstantColumn(50);  // CANTIDAD
+                c.ConstantColumn(80);  // UNIDAD
+                c.RelativeColumn();    // DESCRIPCIÓN — fills remaining space (~145pt)
+                c.ConstantColumn(70);  // VALOR UNITARIO
+                c.ConstantColumn(70);  // IMPUESTO
+                c.ConstantColumn(70);  // IMPORTE
             });
 
             t.Header(h =>
             {
-                h.Cell().TH("CLAVE PROD/SERV");
+                h.Cell().TH("CLAVE SERVICIO");
                 h.Cell().TH("CANTIDAD");
                 h.Cell().TH("UNIDAD");
                 h.Cell().TH("DESCRIPCIÓN");
                 h.Cell().TH("VALOR UNITARIO");
-                h.Cell().TH("IMPUESTO");
+                h.Cell().TH("IMPUESTO (IVA)");
                 h.Cell().TH("IMPORTE");
             });
 
@@ -207,13 +207,13 @@ internal sealed class CfdiInvoiceDocument : IDocument
                     ? item.UnitCode
                     : $"{item.UnitCode} - {item.Unit}";
 
-                t.Cell().TD().AlignCenter().Text(item.ProductServiceCode);
-                t.Cell().TD().AlignCenter().Text(FormatQuantity(item.Quantity));
-                t.Cell().TD().AlignCenter().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(unitDisplay);
+                t.Cell().TD().Text(item.ProductServiceCode);
+                t.Cell().TD().Text(FormatQuantity(item.Quantity));
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(unitDisplay);
                 t.Cell().TD().Text(item.Description);
-                t.Cell().TD().AlignRight().Text($"${FormatMoney(item.UnitValue)}");
+                t.Cell().TD().Text($"${FormatMoney(item.UnitValue)}");
                 t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont)).Text(BuildTaxText(item.Taxes));
-                t.Cell().TD().AlignRight().Text($"${FormatMoney(item.Amount)}");
+                t.Cell().TD().Text($"${FormatMoney(item.Amount)}");
             }
         });
     }
@@ -340,23 +340,25 @@ internal sealed class CfdiInvoiceDocument : IDocument
         {
             col.Item().Row(row =>
             {
-                row.RelativeItem().Column(inner =>
+                row.RelativeItem().AlignBottom().Column(inner =>
                 {
                     if (!string.IsNullOrWhiteSpace(_branding.Phone))
-                        inner.Item().Text(t => t.Span(_branding.Phone).FontSize(SmallFont));
+                        inner.Item().Text(t => t.Span(_branding.Phone).FontSize(DataFont));
                     if (!string.IsNullOrWhiteSpace(_branding.Email))
                         inner.Item().Text(t =>
-                            t.Span(_branding.Email!.ToUpperInvariant()).FontSize(SmallFont));
+                            t.Span(_branding.Email!.ToUpperInvariant()).FontSize(DataFont));
                     if (!string.IsNullOrWhiteSpace(_branding.Address))
                         inner.Item().Text(t =>
-                            t.Span(_branding.Address!.ToUpperInvariant()).FontSize(SmallFont));
+                            t.Span(_branding.Address!.ToUpperInvariant()).FontSize(DataFont));
                     inner.Item().Text(t =>
                         t.Span($"{_d.IssuerTaxRegimeCode} - {CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)}")
-                            .FontSize(SmallFont));
+                            .FontSize(DataFont));
                 });
 
                 if (_bottomLogo is not null)
-                    row.ConstantItem(220).MaxHeight(150).Image(_bottomLogo).FitArea();
+                {
+                    row.ConstantItem(220).AlignMiddle().Image(_bottomLogo).FitArea();
+                }
             });
 
             col.Item().PaddingTop(3).Row(row =>
@@ -402,7 +404,7 @@ internal sealed class CfdiInvoiceDocument : IDocument
                 var rate = tax.Rate.Value.ToString("F6", CultureInfo.InvariantCulture);
                 var amount = FormatMoney(tax.Amount.Value);
                 sb.Append(CultureInfo.InvariantCulture,
-                    $"{tax.TaxCode} - {name}(%{rate}) - ${amount}");
+                    $"${amount}");
             }
             else
             {
@@ -452,11 +454,11 @@ file static class CfdiCellStyles
             .Border(0.5f).BorderColor(BorderGray)
             .Padding(4)
             .AlignCenter()
-            .Text(t => t.Span(label).FontColor(Colors.Black).Bold().FontSize(7.5f));
+            .Text(t => t.Span(label).FontColor(Colors.Black).Bold().FontSize(6.5f));
 
-    /// <summary>Data cell: white background, bordered.</summary>
+    /// <summary>Data cell: white background, bordered, centered.</summary>
     internal static IContainer TD(this IContainer cell) =>
-        cell.Background(Colors.White).Border(0.5f).BorderColor(BorderGray).Padding(4);
+        cell.Background(Colors.White).Border(0.5f).BorderColor(BorderGray).Padding(4).AlignCenter();
 
     /// <summary>Empty data cell (no content).</summary>
     internal static void EmptyTD(this IContainer cell) =>
