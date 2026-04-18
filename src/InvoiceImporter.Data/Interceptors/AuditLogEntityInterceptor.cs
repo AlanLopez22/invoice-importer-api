@@ -46,7 +46,9 @@ public class AuditLogEntityInterceptor(IUserIdentity user, TimeProvider timeProv
         foreach (var entry in context.ChangeTracker.Entries())
         {
             if (entry.Entity is AuditLog || entry.State == EntityState.Detached || entry.State == EntityState.Unchanged)
+            {
                 continue;
+            }
 
             var auditEntry = new AuditEntry(entry)
             {
@@ -98,7 +100,10 @@ public class AuditLogEntityInterceptor(IUserIdentity user, TimeProvider timeProv
 
     private void OnAfterSaveChanges(ApplicationDbContext context, List<AuditEntry> auditEntries)
     {
-        if (auditEntries == null || auditEntries.Count == 0) return;
+        if (auditEntries == null || auditEntries.Count == 0)
+        {
+            return;
+        }
 
         var userId = GetUserId();
 

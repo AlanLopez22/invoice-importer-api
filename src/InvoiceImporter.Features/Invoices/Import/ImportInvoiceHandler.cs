@@ -37,7 +37,9 @@ public class ImportInvoiceHandler(
             .AnyAsync(i => i.FolioFiscal == data.FolioFiscal, cancellationToken);
 
         if (exists)
+        {
             return Error.Conflict($"Invoice '{data.FolioFiscal}' has already been imported.");
+        }
 
         // 3. Upsert client by RFC
         var client = await dbContext.Clients

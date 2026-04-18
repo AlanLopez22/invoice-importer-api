@@ -15,6 +15,8 @@ public sealed class ApplicationSeedDataService(ApplicationDbContext context, ILo
     private void LogInformation(string message)
     {
         if (_logger.IsEnabled(LogLevel.Information))
+        {
             _logger.LogInformation("{Message}", message);
+        }
     }
 }

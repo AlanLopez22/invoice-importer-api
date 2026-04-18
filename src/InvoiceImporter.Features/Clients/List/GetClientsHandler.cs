@@ -13,9 +13,11 @@ public class GetClientsHandler(ApplicationDbContext dbContext)
         var q = dbContext.Clients.AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(query.Term))
+        {
             q = q.Where(c =>
                 c.Name.Contains(query.Term) ||
                 c.TaxId.Contains(query.Term));
+        }
 
         var sortCriteria = query.GetSortCriteria();
         q = q.OrderByOrDefault(sortCriteria, c => c.Name);

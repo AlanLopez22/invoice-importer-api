@@ -19,7 +19,9 @@ public class DownloadInvoiceFileHandler(
             .FirstOrDefaultAsync(i => i.Id == query.Id, cancellationToken);
 
         if (invoice is null)
+        {
             return Error.NotFound($"Invoice '{query.Id}' was not found.");
+        }
 
         var (storageKey, contentType, extension) = query.FileType switch
         {

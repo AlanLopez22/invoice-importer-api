@@ -15,7 +15,9 @@ public class UpdateClientContactHandler(ApplicationDbContext dbContext)
             .FirstOrDefaultAsync(c => c.Id == command.Id, cancellationToken);
 
         if (client is null)
+        {
             return Error.NotFound($"Client '{command.Id}' was not found.");
+        }
 
         Address? address = null;
 

@@ -343,13 +343,19 @@ internal sealed class CfdiInvoiceDocument : IDocument
                 row.RelativeItem().AlignBottom().Column(inner =>
                 {
                     if (!string.IsNullOrWhiteSpace(_branding.Phone))
+                    {
                         inner.Item().Text(t => t.Span(_branding.Phone).FontSize(DataFont));
+                    }
                     if (!string.IsNullOrWhiteSpace(_branding.Email))
+                    {
                         inner.Item().Text(t =>
                             t.Span(_branding.Email!.ToUpperInvariant()).FontSize(DataFont));
+                    }
                     if (!string.IsNullOrWhiteSpace(_branding.Address))
+                    {
                         inner.Item().Text(t =>
                             t.Span(_branding.Address!.ToUpperInvariant()).FontSize(DataFont));
+                    }
                     inner.Item().Text(t =>
                         t.Span($"{_d.IssuerTaxRegimeCode} - {CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)}")
                             .FontSize(DataFont));
@@ -368,7 +374,9 @@ internal sealed class CfdiInvoiceDocument : IDocument
                     t.Span("Este documento es una representación impresa de un CFDI.")
                         .FontSize(SmallFont).Italic();
                     if (!string.IsNullOrWhiteSpace(_d.PaymentSchemeCode))
+                    {
                         t.Span("  Efectos Fiscales al Pago.").FontSize(SmallFont).Italic();
+                    }
                 });
                 row.AutoItem().Text(t =>
                 {
@@ -393,11 +401,17 @@ internal sealed class CfdiInvoiceDocument : IDocument
 
     private static string BuildTaxText(IReadOnlyList<CfdiItemTax> taxes)
     {
-        if (taxes.Count == 0) return string.Empty;
+        if (taxes.Count == 0)
+        {
+            return string.Empty;
+        }
         var sb = new StringBuilder();
         foreach (var tax in taxes)
         {
-            if (sb.Length > 0) sb.Append('\n');
+            if (sb.Length > 0)
+            {
+                sb.Append('\n');
+            }
             var name = CfdiCatalogs.TaxName(tax.TaxCode);
             if (tax.Rate.HasValue && tax.Amount.HasValue)
             {

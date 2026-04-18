@@ -35,9 +35,18 @@ internal static class SpanishAmountWords
 
     private static string ConvertInteger(long n)
     {
-        if (n == 0) return "CERO";
-        if (n < 0) return "MENOS " + ConvertInteger(-n);
-        if (n < 30) return Units[n];
+        if (n == 0)
+        {
+            return "CERO";
+        }
+        if (n < 0)
+        {
+            return "MENOS " + ConvertInteger(-n);
+        }
+        if (n < 30)
+        {
+            return Units[n];
+        }
 
         if (n < 100)
         {
@@ -46,7 +55,10 @@ internal static class SpanishAmountWords
             return unit == 0 ? Tens[ten] : $"{Tens[ten]} Y {Units[unit]}";
         }
 
-        if (n == 100) return "CIEN";
+        if (n == 100)
+        {
+            return "CIEN";
+        }
 
         if (n < 1_000)
         {

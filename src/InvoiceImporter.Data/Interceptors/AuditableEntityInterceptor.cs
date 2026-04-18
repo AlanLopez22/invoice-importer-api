@@ -20,7 +20,10 @@ public class AuditableEntityInterceptor(
 
     public void UpdateEntities(DbContext? context)
     {
-        if (context == null) return;
+        if (context == null)
+        {
+            return;
+        }
 
         var identityUser = user.GetIdentity();
 

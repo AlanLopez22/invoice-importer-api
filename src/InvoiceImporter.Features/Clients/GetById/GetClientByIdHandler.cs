@@ -44,7 +44,9 @@ public class GetClientByIdHandler(ApplicationDbContext dbContext)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (client is null)
+        {
             return Error.NotFound($"Client '{query.Id}' was not found.");
+        }
 
         return client;
     }

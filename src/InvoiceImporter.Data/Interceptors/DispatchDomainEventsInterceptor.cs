@@ -16,7 +16,10 @@ public class DispatchDomainEventsInterceptor(IDomainEventDispatcher dispatcher) 
 
     private async Task DispatchDomainEvents(DbContext? context, CancellationToken cancellationToken = default)
     {
-        if (context == null) return;
+        if (context == null)
+        {
+            return;
+        }
 
         var entities = context.ChangeTracker
             .Entries<Entity>()

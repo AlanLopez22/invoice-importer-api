@@ -5,7 +5,9 @@ public static class ResultExtensions
     public static IResult ToMinimalApiResult(this Result result)
     {
         if (result.IsSuccess)
+        {
             return Results.NoContent();
+        }
 
         return result.Error.ErrorType switch
         {
@@ -21,7 +23,9 @@ public static class ResultExtensions
     public static IResult ToMinimalApiResult<T>(this Result<T> result)
     {
         if (result.IsSuccess)
+        {
             return Results.Ok(result.Value);
+        }
 
         return ((Result)result).ToMinimalApiResult();
     }

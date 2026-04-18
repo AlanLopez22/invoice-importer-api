@@ -21,17 +21,25 @@ public class SendInvoiceHandler(
             .FirstOrDefaultAsync(i => i.Id == command.Id, cancellationToken);
 
         if (invoice is null)
+        {
             return Error.NotFound($"Invoice '{command.Id}' was not found.");
+        }
 
         if (!command.AttachXml && !command.AttachPdf)
+        {
             return Error.Validation("At least one attachment (XML or PDF) must be requested.");
+        }
 
         if (command.AttachXml && invoice.XmlStorageKey is null)
+        {
             return Error.Validation("Invoice XML has not been stored yet.");
+        }
 
         if (command.AttachPdf && invoice.PdfStorageKey is null)
+        {
             return Error.Validation(
                 "Invoice PDF has not been generated yet. Call POST /invoices/{id}/pdf first.");
+        }
 
         // Build attachments — streams are disposed after SendAsync
         var attachments = new List<EmailAttachment>();
@@ -71,8 +79,14 @@ public class SendInvoiceHandler(
         }
         finally
         {
-            if (xmlStream is not null) await xmlStream.DisposeAsync();
-            if (pdfStream is not null) await pdfStream.DisposeAsync();
+            if (xmlStream is not null)
+            {
+                await xmlStream.DisposeAsync();
+            }
+            if (pdfStream is not null)
+            {
+                await pdfStream.DisposeAsync();
+            }
         }
 
         return Result.Success();

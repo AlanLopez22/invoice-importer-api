@@ -25,10 +25,14 @@ public class GenerateInvoicePdfHandler(
             .FirstOrDefaultAsync(i => i.Id == command.Id, cancellationToken);
 
         if (invoice is null)
+        {
             return Error.NotFound($"Invoice '{command.Id}' was not found.");
+        }
 
         if (invoice.XmlStorageKey is null)
+        {
             return Error.Validation("Invoice XML has not been stored yet.");
+        }
 
         // Download original XML from storage
         byte[] xmlBytes;
@@ -80,7 +84,10 @@ public class GenerateInvoicePdfHandler(
 
     private static byte[]? ResolveLogoBytes(string? configuredPath, string contentRootPath)
     {
-        if (string.IsNullOrWhiteSpace(configuredPath)) return null;
+        if (string.IsNullOrWhiteSpace(configuredPath))
+        {
+            return null;
+        }
 
         // If the path is relative, resolve it against the Assets folder inside ContentRootPath
         var resolved = Path.IsPathRooted(configuredPath)

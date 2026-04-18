@@ -149,7 +149,10 @@ internal static class CfdiXmlParser
 
     private static List<CfdiInvoiceTax> ParseInvoiceTaxes(XElement? impuestosEl)
     {
-        if (impuestosEl is null) return [];
+        if (impuestosEl is null)
+        {
+            return [];
+        }
 
         var taxes = new List<CfdiInvoiceTax>();
 

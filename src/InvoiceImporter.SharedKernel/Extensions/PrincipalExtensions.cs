@@ -44,10 +44,16 @@ public static class PrincipalExtensions
         ArgumentNullException.ThrowIfNull(principal.Identity);
         var name = principal.Identity.Name;
 
-        if (!string.IsNullOrEmpty(name)) return name;
+        if (!string.IsNullOrEmpty(name))
+        {
+            return name;
+        }
 
         var sub = principal.FindFirst(ClaimTypes.Name);
-        if (sub != null) return sub.Value;
+        if (sub != null)
+        {
+            return sub.Value;
+        }
 
         return string.Empty;
     }

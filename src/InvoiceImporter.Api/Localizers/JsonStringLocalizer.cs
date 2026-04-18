@@ -67,7 +67,9 @@ internal sealed class JsonStringLocalizer(IDistributedCache cache) : IStringLoca
         var filePath = GetLanguageFile();
 
         if (!File.Exists(filePath))
+        {
             throw new FileNotFoundException($"Localization file for culture '{_culture}', {filePath}");
+        }
 
         var jsonContent = await File.ReadAllTextAsync(filePath, cancellationToken);
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(jsonContent));

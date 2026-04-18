@@ -15,21 +15,31 @@ public class GetInvoicesHandler(ApplicationDbContext dbContext)
             .AsNoTracking();
 
         if (query.From.HasValue)
+        {
             q = q.Where(i => i.IssuedAt >= query.From.Value);
+        }
 
         if (query.To.HasValue)
+        {
             q = q.Where(i => i.IssuedAt <= query.To.Value);
+        }
 
         if (query.VoucherType.HasValue)
+        {
             q = q.Where(i => i.VoucherType == query.VoucherType.Value);
+        }
 
         if (query.ClientId.HasValue)
+        {
             q = q.Where(i => i.ClientId == query.ClientId.Value);
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Term))
+        {
             q = q.Where(i =>
                 i.Client.Name.Contains(query.Term) ||
                 i.Client.TaxId.Contains(query.Term));
+        }
 
         var sortCriteria = query.GetSortCriteria();
         q = q.OrderByOrDefaultDescending(sortCriteria, i => i.IssuedAt);

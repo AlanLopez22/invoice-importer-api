@@ -30,7 +30,9 @@ public static class ConfigurationExtensions
         public ValidateOptionsResult Validate(string? optionsName, TOptions options)
         {
             if (optionsName != null && optionsName != name)
+            {
                 return ValidateOptionsResult.Skip;
+            }
 
             try
             {

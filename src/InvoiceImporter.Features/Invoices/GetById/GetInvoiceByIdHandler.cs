@@ -41,7 +41,9 @@ public class GetInvoiceByIdHandler(ApplicationDbContext dbContext)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (invoice is null)
+        {
             return Error.NotFound($"Invoice '{query.Id}' was not found.");
+        }
 
         return invoice;
     }

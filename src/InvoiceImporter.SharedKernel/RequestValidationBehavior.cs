@@ -14,7 +14,9 @@ public class RequestValidationBehavior<TRequest, TResponse>(
             .ToList();
 
         if (failures.Count > 0)
+        {
             throw new FluentValidation.ValidationException(failures);
+        }
 
         return await continuation();
     }
