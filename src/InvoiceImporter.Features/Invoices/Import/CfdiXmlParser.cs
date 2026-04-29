@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using System.Xml.Linq;
 
 namespace InvoiceImporter.Features.Invoices.Import;
@@ -14,7 +13,8 @@ internal static class CfdiXmlParser
 
     internal static CfdiInvoiceData Parse(byte[] xmlContent)
     {
-        var doc = XDocument.Parse(Encoding.UTF8.GetString(xmlContent));
+        using var stream = new MemoryStream(xmlContent);
+        var doc = XDocument.Load(stream);
         var (comprobante, ns, version) = DetectVersion(doc);
 
         var receptor = comprobante.Element(ns + "Receptor")
@@ -32,7 +32,8 @@ internal static class CfdiXmlParser
 
     internal static CfdiPdfData ParseForPdf(byte[] xmlContent)
     {
-        var doc = XDocument.Parse(Encoding.UTF8.GetString(xmlContent));
+        using var stream = new MemoryStream(xmlContent);
+        var doc = XDocument.Load(stream);
         var (comprobante, ns, version) = DetectVersion(doc);
 
         var emisor = comprobante.Element(ns + "Emisor")
@@ -78,16 +79,18 @@ internal static class CfdiXmlParser
 
     private static CfdiInvoiceData ParseV32(XElement comprobante, XElement receptor, XElement timbre)
     {
+        // PaymentMethod and IssuePostalCode are free-form text in 3.2 (not catalog codes);
+        // store empty to satisfy the short varchar columns sized for 3.3+ catalog codes.
         return new CfdiInvoiceData(
             CfdiVersion: comprobante.Attribute("version")?.Value ?? "3.2",
             IssuedAt: ParseUtc(Attr(comprobante, "fecha")),
-            PaymentMethod: comprobante.Attribute("formaDePago")?.Value ?? string.Empty,
+            PaymentMethod: string.Empty,
             PaymentSchemeCode: MapV32PaymentScheme(comprobante.Attribute("metodoDePago")?.Value),
             SubTotal: ParseDecimal(Attr(comprobante, "subTotal")),
             Total: ParseDecimal(Attr(comprobante, "total")),
             Currency: comprobante.Attribute("Moneda")?.Value ?? "MXN",
             VoucherTypeCode: MapV32VoucherType(comprobante.Attribute("tipoDeComprobante")?.Value),
-            IssuePostalCode: comprobante.Attribute("LugarExpedicion")?.Value ?? string.Empty,
+            IssuePostalCode: string.Empty,
             ReceiverTaxId: Attr(receptor, "rfc"),
             ReceiverName: Attr(receptor, "nombre"),
             ReceiverPostalCode: string.Empty,
