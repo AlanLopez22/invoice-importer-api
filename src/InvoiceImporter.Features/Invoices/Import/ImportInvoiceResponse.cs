@@ -10,5 +10,4 @@ public record ImportInvoiceResponse(
     string Currency,
     string VoucherType,
     Guid ClientId,
-    string ClientName,
-    string? XmlStorageKey);
+    string ClientName);

@@ -59,8 +59,7 @@ public class GetInvoiceByIdHandlerTests
         result.Value!.Id.Should().Be(invoice.Id);
         result.Value.FolioFiscal.Should().Be(invoice.FolioFiscal);
         result.Value.Total.Should().Be(1624m);
-        result.Value.XmlStorageKey.Should().Be("invoices/2024/05/test.xml");
-        result.Value.PdfStorageKey.Should().BeNull();
+        result.Value.HasPdf.Should().BeFalse();
     }
 
     [Fact]

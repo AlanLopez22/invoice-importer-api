@@ -79,7 +79,7 @@ public class GenerateInvoicePdfHandler(
         return new GenerateInvoicePdfResponse(
             Id: invoice.Id,
             FolioFiscal: invoice.FolioFiscal,
-            PdfStorageKey: storageKey);
+            HasPdf: true);
     }
 
     private static byte[]? ResolveLogoBytes(string? configuredPath, string contentRootPath)

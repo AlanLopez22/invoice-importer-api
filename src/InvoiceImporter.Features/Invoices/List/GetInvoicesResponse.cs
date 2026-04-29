@@ -17,4 +17,6 @@ public record InvoiceListItem(
     string VoucherType,
     Guid ClientId,
     string ClientName,
-    string ClientTaxId);
+    string ClientTaxId,
+    string? ClientEmail,
+    bool HasPdf);

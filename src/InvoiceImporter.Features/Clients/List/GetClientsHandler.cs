@@ -1,4 +1,6 @@
-using InvoiceImporter.Data;
+﻿using InvoiceImporter.Data;
+using InvoiceImporter.Domain.ValueObjects;
+using InvoiceImporter.Features.Clients.GetById;
 using Microsoft.EntityFrameworkCore;
 
 namespace InvoiceImporter.Features.Clients.List;
@@ -35,6 +37,16 @@ public class GetClientsHandler(ApplicationDbContext dbContext)
                 c.PostalCode,
                 c.Email,
                 c.Phone,
+                ReferenceEquals(c.Address, null)
+                    ? null
+                    : new ClientAddressDetail(
+                        c.Address.Street,
+                        c.Address.ExteriorNumber,
+                        c.Address.InteriorNumber,
+                        c.Address.Neighborhood,
+                        c.Address.City,
+                        c.Address.State,
+                        c.Address.Country),
                 dbContext.Invoices.Count(i => i.ClientId == c.Id)))
             .ToListAsync(cancellationToken);
 

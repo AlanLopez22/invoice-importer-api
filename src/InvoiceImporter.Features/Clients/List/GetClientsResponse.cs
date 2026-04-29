@@ -1,3 +1,5 @@
+using InvoiceImporter.Features.Clients.GetById;
+
 namespace InvoiceImporter.Features.Clients.List;
 
 public record GetClientsResponse(
@@ -14,4 +16,5 @@ public record ClientListItem(
     string PostalCode,
     string? Email,
     string? Phone,
+    ClientAddressDetail? Address,
     int InvoiceCount);

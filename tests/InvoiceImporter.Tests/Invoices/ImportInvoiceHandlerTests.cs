@@ -34,7 +34,7 @@ public class ImportInvoiceHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value!.FolioFiscal.Should().NotBeEmpty();
         result.Value.ClientName.Should().NotBeNullOrWhiteSpace();
-        result.Value.XmlStorageKey.Should().NotBeNullOrWhiteSpace();
+        result.Value.ClientName.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]
@@ -138,8 +138,8 @@ public class ImportInvoiceHandlerTests
         var result = await BuildHandler(db).Handle(
             new ImportInvoiceCommand(xml, "invoice.xml"), ct);
 
-        result.Value!.XmlStorageKey.Should()
-            .Contain(result.Value.FolioFiscal.ToString())
-            .And.EndWith(".xml");
+        await _storage.Received(1).UploadAsync(
+            Arg.Is<string>(k => k.Contains(result.Value!.FolioFiscal.ToString()) && k.EndsWith(".xml")),
+            Arg.Any<Stream>(), "application/xml", ct);
     }
 }

@@ -14,8 +14,7 @@ public record GetInvoiceByIdResponse(
     string PaymentScheme,
     string IssuePostalCode,
     string CfdiUsage,
-    string? XmlStorageKey,
-    string? PdfStorageKey,
+    bool HasPdf,
     InvoiceClientDetail Client);
 
 public record InvoiceClientDetail(

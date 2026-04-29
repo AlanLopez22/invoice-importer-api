@@ -60,7 +60,9 @@ public class GetInvoicesHandler(ApplicationDbContext dbContext)
                 i.VoucherType.ToString(),
                 i.ClientId,
                 i.Client.Name,
-                i.Client.TaxId))
+                i.Client.TaxId,
+                i.Client.Email,
+                i.PdfStorageKey != null))
             .ToListAsync(cancellationToken);
 
         return new GetInvoicesResponse(items, totalCount, query.Page, query.PageSize);

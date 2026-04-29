@@ -28,8 +28,7 @@ public class GetInvoiceByIdHandler(ApplicationDbContext dbContext)
                 i.PaymentScheme.ToString(),
                 i.IssuePostalCode,
                 i.CfdiUsage,
-                i.XmlStorageKey,
-                i.PdfStorageKey,
+                i.PdfStorageKey != null,
                 new InvoiceClientDetail(
                     i.Client.Id,
                     i.Client.TaxId,

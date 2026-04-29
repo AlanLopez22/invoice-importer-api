@@ -96,8 +96,7 @@ public class ImportInvoiceHandler(
             Currency: invoice.Currency,
             VoucherType: data.VoucherTypeCode,
             ClientId: client.Id,
-            ClientName: client.Name,
-            XmlStorageKey: invoice.XmlStorageKey);
+            ClientName: client.Name);
     }
 
     private static VoucherType ParseVoucherType(string code) => code switch
