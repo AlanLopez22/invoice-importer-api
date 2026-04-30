@@ -2,13 +2,15 @@ using InvoiceImporter.Data;
 using InvoiceImporter.Notification;
 using InvoiceImporter.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace InvoiceImporter.Features.Invoices.Send;
 
-public class SendInvoiceHandler(
+public partial class SendInvoiceHandler(
     ApplicationDbContext dbContext,
     IStorageService storageService,
-    IEmailSender emailSender)
+    IEmailSender emailSender,
+    ILogger<SendInvoiceHandler> logger)
     : ICommandHandler<SendInvoiceCommand, Result>
 {
     public async Task<Result> Handle(
@@ -22,6 +24,7 @@ public class SendInvoiceHandler(
 
         if (invoice is null)
         {
+            InvoiceNotFound(command.Id);
             return Error.NotFound($"Invoice '{command.Id}' was not found.");
         }
 
@@ -69,6 +72,8 @@ public class SendInvoiceHandler(
             var subject = BuildSubject(invoice);
             var body = BuildBody(invoice);
 
+            SendingEmail(invoice.FolioFiscal, command.RecipientEmail, command.AttachXml, command.AttachPdf);
+
             await emailSender.SendAsync(
                 command.RecipientEmail,
                 subject,
@@ -76,6 +81,13 @@ public class SendInvoiceHandler(
                 isBodyHtml: true,
                 attachments,
                 cancellationToken);
+
+            EmailSent(invoice.FolioFiscal, command.RecipientEmail);
+        }
+        catch (Exception ex)
+        {
+            EmailFailed(ex, invoice.FolioFiscal, command.RecipientEmail);
+            throw;
         }
         finally
         {
@@ -153,4 +165,16 @@ public class SendInvoiceHandler(
             </html>
             """;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Invoice {InvoiceId} not found")]
+    private partial void InvoiceNotFound(Guid invoiceId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Sending invoice {FolioFiscal} to {RecipientEmail} (attachXml={AttachXml}, attachPdf={AttachPdf})")]
+    private partial void SendingEmail(Guid folioFiscal, string recipientEmail, bool attachXml, bool attachPdf);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Invoice {FolioFiscal} sent to {RecipientEmail}")]
+    private partial void EmailSent(Guid folioFiscal, string recipientEmail);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to send invoice {FolioFiscal} to {RecipientEmail}")]
+    private partial void EmailFailed(Exception ex, Guid folioFiscal, string recipientEmail);
 }

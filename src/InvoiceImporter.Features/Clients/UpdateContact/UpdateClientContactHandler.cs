@@ -1,10 +1,13 @@
 using InvoiceImporter.Data;
 using InvoiceImporter.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace InvoiceImporter.Features.Clients.UpdateContact;
 
-public class UpdateClientContactHandler(ApplicationDbContext dbContext)
+public partial class UpdateClientContactHandler(
+    ApplicationDbContext dbContext,
+    ILogger<UpdateClientContactHandler> logger)
     : ICommandHandler<UpdateClientContactCommand, Result<UpdateClientContactResponse>>
 {
     public async Task<Result<UpdateClientContactResponse>> Handle(
@@ -16,6 +19,7 @@ public class UpdateClientContactHandler(ApplicationDbContext dbContext)
 
         if (client is null)
         {
+            ClientNotFound(command.Id);
             return Error.NotFound($"Client '{command.Id}' was not found.");
         }
 
@@ -36,6 +40,8 @@ public class UpdateClientContactHandler(ApplicationDbContext dbContext)
         client.UpdateContactInfo(command.Email, command.Phone, address);
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        ContactUpdated(client.Id, client.TaxId);
+
         return new UpdateClientContactResponse(
             client.Id,
             client.Email,
@@ -49,4 +55,10 @@ public class UpdateClientContactHandler(ApplicationDbContext dbContext)
                 client.Address.State,
                 client.Address.Country));
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Client {ClientId} not found")]
+    private partial void ClientNotFound(Guid clientId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Contact info updated for client {ClientId} (TaxId={TaxId})")]
+    private partial void ContactUpdated(Guid clientId, string taxId);
 }

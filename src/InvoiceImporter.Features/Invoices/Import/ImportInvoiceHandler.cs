@@ -5,12 +5,14 @@ using InvoiceImporter.Domain.Enums;
 using InvoiceImporter.Domain.Invoices;
 using InvoiceImporter.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace InvoiceImporter.Features.Invoices.Import;
 
-public class ImportInvoiceHandler(
+public partial class ImportInvoiceHandler(
     ApplicationDbContext dbContext,
-    IStorageService storageService) : ICommandHandler<ImportInvoiceCommand, Result<ImportInvoiceResponse>>
+    IStorageService storageService,
+    ILogger<ImportInvoiceHandler> logger) : ICommandHandler<ImportInvoiceCommand, Result<ImportInvoiceResponse>>
 {
     public async Task<Result<ImportInvoiceResponse>> Handle(
         ImportInvoiceCommand command,
@@ -26,9 +28,11 @@ public class ImportInvoiceHandler(
             data = CfdiXmlParser.Parse(command.XmlContent);
             voucherType = ParseVoucherType(data.VoucherTypeCode);
             paymentScheme = ParsePaymentScheme(data.PaymentSchemeCode);
+            XmlParsed(data.FolioFiscal, data.CfdiVersion);
         }
         catch (Exception ex) when (ex is XmlException or InvalidOperationException or FormatException or ArgumentException)
         {
+            XmlParseFailed(ex);
             return Error.Validation($"Invalid CFDI XML: {ex.Message}");
         }
 
@@ -38,6 +42,7 @@ public class ImportInvoiceHandler(
 
         if (exists)
         {
+            DuplicateInvoice(data.FolioFiscal);
             return Error.Conflict($"Invoice '{data.FolioFiscal}' has already been imported.");
         }
 
@@ -54,10 +59,12 @@ public class ImportInvoiceHandler(
                 data.ReceiverPostalCode);
 
             dbContext.Clients.Add(client);
+            ClientCreated(data.ReceiverTaxId, data.ReceiverName);
         }
         else
         {
             client.UpdateFromXml(data.ReceiverName, data.ReceiverTaxRegime, data.ReceiverPostalCode);
+            ClientUpdated(data.ReceiverTaxId);
         }
 
         // 4. Create invoice — client.Id is already set (Guid generated in constructor)
@@ -85,6 +92,8 @@ public class ImportInvoiceHandler(
         invoice.SetXmlStorageKey(storageKey);
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        InvoiceImported(data.FolioFiscal, client.Id, storageKey);
 
         return new ImportInvoiceResponse(
             Id: invoice.Id,
@@ -115,4 +124,22 @@ public class ImportInvoiceHandler(
         "PPD" => PaymentScheme.DeferredPayment,
         _ => throw new ArgumentException($"Unknown payment scheme: '{code}'.")
     };
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "CFDI XML parsed: FolioFiscal={FolioFiscal}, Version={CfdiVersion}")]
+    private partial void XmlParsed(Guid folioFiscal, string cfdiVersion);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to parse CFDI XML")]
+    private partial void XmlParseFailed(Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Duplicate import rejected: FolioFiscal={FolioFiscal}")]
+    private partial void DuplicateInvoice(Guid folioFiscal);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "New client created: TaxId={TaxId}, Name={ClientName}")]
+    private partial void ClientCreated(string taxId, string clientName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Existing client updated from XML: TaxId={TaxId}")]
+    private partial void ClientUpdated(string taxId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Invoice imported: FolioFiscal={FolioFiscal}, ClientId={ClientId}, StorageKey={StorageKey}")]
+    private partial void InvoiceImported(Guid folioFiscal, Guid clientId, string storageKey);
 }
