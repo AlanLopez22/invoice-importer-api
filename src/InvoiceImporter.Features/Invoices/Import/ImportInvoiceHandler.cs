@@ -94,7 +94,7 @@ public class ImportInvoiceHandler(
             SubTotal: invoice.SubTotal,
             Total: invoice.Total,
             Currency: invoice.Currency,
-            VoucherType: data.VoucherTypeCode,
+            VoucherType: voucherType.ToString(),
             ClientId: client.Id,
             ClientName: client.Name);
     }

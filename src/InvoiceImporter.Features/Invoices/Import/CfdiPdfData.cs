@@ -65,7 +65,7 @@ internal sealed record CfdiItemTax(
 
 internal sealed record CfdiInvoiceTax(
     bool IsTransfer,
-    decimal Base,
+    decimal? Base,
     string TaxCode,
     string TaxFactor,
     decimal? Rate,

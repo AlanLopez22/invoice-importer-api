@@ -323,7 +323,7 @@ internal static class CfdiXmlParser
             .Elements(ns + "Traslado")
             .Select(t => new CfdiInvoiceTax(
                 IsTransfer: true,
-                Base: ParseDecimal(Attr(t, "Base")),
+                Base: ParseOptionalDecimal(t.Attribute("Base")?.Value),
                 TaxCode: Attr(t, "Impuesto"),
                 TaxFactor: Attr(t, "TipoFactor"),
                 Rate: ParseOptionalDecimal(t.Attribute("TasaOCuota")?.Value),
@@ -334,7 +334,7 @@ internal static class CfdiXmlParser
             .Elements(ns + "Retencion")
             .Select(t => new CfdiInvoiceTax(
                 IsTransfer: false,
-                Base: ParseDecimal(Attr(t, "Base")),
+                Base: ParseOptionalDecimal(t.Attribute("Base")?.Value),
                 TaxCode: Attr(t, "Impuesto"),
                 TaxFactor: Attr(t, "TipoFactor"),
                 Rate: ParseOptionalDecimal(t.Attribute("TasaOCuota")?.Value),
