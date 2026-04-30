@@ -43,6 +43,51 @@ services:
       MAILDEV_SMTP_PORT: 1025
       MAILDEV_WEB_PORT: 1080
 
+  # ── Observability stack ────────────────────────────────────────────────────
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel-collector.yml"]
+    volumes:
+      - ./observability/otel-collector.yml:/etc/otel-collector.yml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    depends_on:
+      - jaeger
+      - prometheus
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "4317"         # OTLP gRPC (internal)
+
+  prometheus:
+    image: prom/prometheus:latest
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"   # Prometheus UI
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3001:3000"   # Grafana UI (3000 conflicts with frontend dev server)
+    depends_on:
+      - prometheus
+      - jaeger
+
+  # ── API ────────────────────────────────────────────────────────────────────
+
   api:
     build:
       context: .
@@ -65,12 +110,16 @@ services:
       Storage__SecretKey: "minioadmin123"
       Storage__BucketName: "invoices"
       Storage__UseSSL: "false"
+      Observability__OtlpEndpoint: "http://otel-collector:4317"
     depends_on:
       postgresql:
         condition: service_healthy
       minio:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
 
 volumes:
   postgresql-data:
   minio-data:
+  grafana-data:

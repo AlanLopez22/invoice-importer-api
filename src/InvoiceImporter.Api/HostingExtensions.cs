@@ -43,12 +43,14 @@ internal static class HostingExtensions
         builder.Services.ConfigureAuthentication(builder.Configuration);
         builder.Services.ConfigureAuthorization();
         builder.Services.ConfigureRateLimiting(builder.Configuration);
+        builder.Services.ConfigureObservability(builder.Configuration);
 
         return builder.Build();
     }
     public static WebApplication ConfigurePipeline(this WebApplication app)
     {
         app.UseExceptionHandler();
+        app.MapPrometheusScrapingEndpoint("/metrics");
         app.MapHealthChecks("/healthcheck", new HealthCheckOptions
         {
             ResponseWriter = async (context, report) =>
