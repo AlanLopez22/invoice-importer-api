@@ -4,6 +4,7 @@ using InvoiceImporter.Features.Invoices.Import;
 using InvoiceImporter.SharedKernel.Common;
 using InvoiceImporter.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -19,7 +20,7 @@ public class ImportInvoiceHandlerTests
             .Options);
 
     private ImportInvoiceHandler BuildHandler(InvoiceImporter.Data.ApplicationDbContext db) =>
-        new(db, _storage);
+        new(db, _storage, NullLogger<ImportInvoiceHandler>.Instance);
 
     [Fact]
     public async Task Handle_WithValidXml_ShouldReturnImportedInvoice()

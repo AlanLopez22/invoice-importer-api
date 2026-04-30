@@ -8,6 +8,7 @@ using InvoiceImporter.SharedKernel.Common;
 using InvoiceImporter.Storage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
@@ -64,7 +65,7 @@ public class GenerateInvoicePdfHandlerTests
     }
 
     private GenerateInvoicePdfHandler BuildHandler(InvoiceImporter.Data.ApplicationDbContext db) =>
-        new(db, _storage, NoBrandingOptions(), _env);
+        new(db, _storage, NoBrandingOptions(), _env, NullLogger<GenerateInvoicePdfHandler>.Instance);
 
     [Fact]
     public async Task Handle_WhenInvoiceNotFound_ShouldReturnNotFound()

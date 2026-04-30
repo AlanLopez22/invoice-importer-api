@@ -7,6 +7,7 @@ using InvoiceImporter.Notification;
 using InvoiceImporter.SharedKernel.Common;
 using InvoiceImporter.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -54,7 +55,7 @@ public class SendInvoiceHandlerTests
     }
 
     private SendInvoiceHandler BuildHandler(InvoiceImporter.Data.ApplicationDbContext db) =>
-        new(db, _storage, _emailSender);
+        new(db, _storage, _emailSender, NullLogger<SendInvoiceHandler>.Instance);
 
     [Fact]
     public async Task Handle_WithValidCommand_ShouldSendEmailAndReturnSuccess()

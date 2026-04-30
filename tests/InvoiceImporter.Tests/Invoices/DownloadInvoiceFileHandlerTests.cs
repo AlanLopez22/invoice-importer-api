@@ -5,6 +5,7 @@ using InvoiceImporter.Features.Invoices.Download;
 using InvoiceImporter.SharedKernel.Common;
 using InvoiceImporter.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -58,7 +59,7 @@ public class DownloadInvoiceFileHandlerTests
         var expectedStream = new MemoryStream([0x3C]);
         _storage.DownloadAsync("invoices/2024/01/test.xml", ct).Returns(expectedStream);
 
-        var handler = new DownloadInvoiceFileHandler(db, _storage);
+        var handler = new DownloadInvoiceFileHandler(db, _storage, NullLogger<DownloadInvoiceFileHandler>.Instance);
         var result = await handler.Handle(
             new DownloadInvoiceFileQuery(invoice.Id, InvoiceFileType.Xml), ct);
 
@@ -77,7 +78,7 @@ public class DownloadInvoiceFileHandlerTests
         var expectedStream = new MemoryStream([0x25, 0x50]);
         _storage.DownloadAsync("invoices/2024/01/test.pdf", ct).Returns(expectedStream);
 
-        var handler = new DownloadInvoiceFileHandler(db, _storage);
+        var handler = new DownloadInvoiceFileHandler(db, _storage, NullLogger<DownloadInvoiceFileHandler>.Instance);
         var result = await handler.Handle(
             new DownloadInvoiceFileQuery(invoice.Id, InvoiceFileType.Pdf), ct);
 
@@ -92,7 +93,7 @@ public class DownloadInvoiceFileHandlerTests
         var ct = TestContext.Current.CancellationToken;
         using var db = BuildDbContext();
 
-        var handler = new DownloadInvoiceFileHandler(db, _storage);
+        var handler = new DownloadInvoiceFileHandler(db, _storage, NullLogger<DownloadInvoiceFileHandler>.Instance);
         var result = await handler.Handle(
             new DownloadInvoiceFileQuery(Guid.NewGuid(), InvoiceFileType.Xml), ct);
 
@@ -107,7 +108,7 @@ public class DownloadInvoiceFileHandlerTests
         var invoice = BuildInvoice(xmlKey: null);
         using var db = BuildDbContext(invoice);
 
-        var handler = new DownloadInvoiceFileHandler(db, _storage);
+        var handler = new DownloadInvoiceFileHandler(db, _storage, NullLogger<DownloadInvoiceFileHandler>.Instance);
         var result = await handler.Handle(
             new DownloadInvoiceFileQuery(invoice.Id, InvoiceFileType.Xml), ct);
 
@@ -123,7 +124,7 @@ public class DownloadInvoiceFileHandlerTests
         var invoice = BuildInvoice(xmlKey: "invoices/2024/01/test.xml", pdfKey: null);
         using var db = BuildDbContext(invoice);
 
-        var handler = new DownloadInvoiceFileHandler(db, _storage);
+        var handler = new DownloadInvoiceFileHandler(db, _storage, NullLogger<DownloadInvoiceFileHandler>.Instance);
         var result = await handler.Handle(
             new DownloadInvoiceFileQuery(invoice.Id, InvoiceFileType.Pdf), ct);
 

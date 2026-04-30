@@ -3,6 +3,7 @@ using InvoiceImporter.Domain.Clients;
 using InvoiceImporter.Features.Clients.UpdateContact;
 using InvoiceImporter.SharedKernel.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace InvoiceImporter.Tests.Clients;
@@ -30,7 +31,7 @@ public class UpdateClientContactHandlerTests
         var ct = TestContext.Current.CancellationToken;
         using var db = BuildDb();
 
-        var result = await new UpdateClientContactHandler(db).Handle(
+        var result = await new UpdateClientContactHandler(db, NullLogger<UpdateClientContactHandler>.Instance).Handle(
             new UpdateClientContactCommand(Guid.NewGuid(), null, null, null), ct);
 
         result.IsSuccess.Should().BeFalse();
@@ -44,7 +45,7 @@ public class UpdateClientContactHandlerTests
         var client = MakeClient();
         using var db = BuildDb(client);
 
-        var result = await new UpdateClientContactHandler(db).Handle(
+        var result = await new UpdateClientContactHandler(db, NullLogger<UpdateClientContactHandler>.Instance).Handle(
             new UpdateClientContactCommand(client.Id, "test@example.com", "6221234567", null), ct);
 
         result.IsSuccess.Should().BeTrue();
@@ -67,7 +68,7 @@ public class UpdateClientContactHandlerTests
             City: "Obregon",
             State: "Sonora");
 
-        var result = await new UpdateClientContactHandler(db).Handle(
+        var result = await new UpdateClientContactHandler(db, NullLogger<UpdateClientContactHandler>.Instance).Handle(
             new UpdateClientContactCommand(client.Id, null, null, address), ct);
 
         result.IsSuccess.Should().BeTrue();
@@ -83,7 +84,7 @@ public class UpdateClientContactHandlerTests
         var client = MakeClient();
         using var db = BuildDb(client);
 
-        var result = await new UpdateClientContactHandler(db).Handle(
+        var result = await new UpdateClientContactHandler(db, NullLogger<UpdateClientContactHandler>.Instance).Handle(
             new UpdateClientContactCommand(client.Id, "x@y.com", null, null), ct);
 
         result.IsSuccess.Should().BeTrue();
