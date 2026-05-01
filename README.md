@@ -1,155 +1,21 @@
-# InnovaTech — Clean Architecture InvoiceImporter
+# InvoiceImporter — API
 
-A `dotnet new` project invoiceimporter for fast .NET 10 Web API development, structured around **Clean Architecture** and **Vertical Slice Architecture** principles with batteries-included infrastructure: JWT auth, EF Core, CQRS, Minimal APIs, pagination, localization, audit logging, email notifications, Docker support, rate limiting, security headers, health checks, and more.
+ASP.NET Core 10 backend for importing, storing, and managing Mexican SAT CFDI invoices (XML). Supports CFDI 3.2, 3.3, and 4.0. Generates branded PDFs, sends invoices by email, and stores files in S3-compatible object storage.
 
 ---
 
 ## Table of Contents
 
-- [Architecture Overview](#architecture-overview)
-- [Folder Structure](#folder-structure)
 - [Tech Stack](#tech-stack)
-- [Getting Started with Docker Compose](#getting-started-with-docker-compose)
-- [Using the InvoiceImporter](#using-the-invoiceimporter)
-  - [Option A — Install from local source](#option-a--install-from-local-source)
-  - [Option B — Install from NuGet](#option-b--install-from-nuget)
-  - [Create a New Project (CLI)](#create-a-new-project-cli)
-  - [Create a New Project (Visual Studio Wizard)](#create-a-new-project-visual-studio-wizard)
-- [InvoiceImporter Development](#invoiceimporter-development)
-  - [Test Locally After Changes](#test-locally-after-changes)
-  - [Publish to NuGet](#publish-to-nuget)
-- [First Steps After Scaffolding](#first-steps-after-scaffolding)
-  - [Configuration](#configuration)
-  - [Database Migrations](#database-migrations)
-- [Infrastructure Features](#infrastructure-features)
-  - [Rate Limiting](#rate-limiting)
-  - [Security Headers](#security-headers)
-  - [Health Checks](#health-checks)
-  - [Response Compression](#response-compression)
-  - [API Documentation (Scalar)](#api-documentation-scalar)
-  - [CORS](#cors)
+- [Project Structure](#project-structure)
+- [Running Locally](#running-locally)
+  - [Option A — Docker Compose (recommended)](#option-a--docker-compose-recommended)
+  - [Option B — dotnet run](#option-b--dotnet-run)
+- [Configuration](#configuration)
+- [Database Migrations](#database-migrations)
+- [Observability](#observability)
+- [API Documentation](#api-documentation)
 - [Testing](#testing)
-- [Managing the InvoiceImporter Install](#managing-the-invoiceimporter-install)
-
----
-
-## Architecture Overview
-
-The solution combines **Clean Architecture** (inward-pointing dependencies) with **Vertical Slice Architecture** in the application layer. Each project has a single, well-defined responsibility:
-
-```
-┌──────────────────────────────────────────────────┐
-│                      Api                         │  ASP.NET Core Web API (Minimal APIs, middleware)
-│──────────────────────────────────────────────────│
-│                    Features                      │  Vertical slices (commands, queries, endpoints)
-│──────────────────────────────────────────────────│
-│      Notification          │       Data          │  Infrastructure (email, EF Core / SQL Server)
-│──────────────────────────────────────────────────│
-│                  SharedKernel                    │  CQRS, dispatching, validators, common types
-│──────────────────────────────────────────────────│
-│                    Domain                        │  Entities, value objects, domain events
-└──────────────────────────────────────────────────┘
-```
-
-Dependency rule: **Domain ← SharedKernel ← {Data, Notification} ← Features ← Api**
-
----
-
-## Folder Structure
-
-```
-📦 MyProject/                          ← solution root (named after your project)
- ├── .invoiceimporter.config/
- │   └── invoiceimporter.json                 ← dotnet new invoiceimporter manifest
- ├── src/
- │   ├── MyProject.Domain/             ← Enterprise business rules
- │   │   ├── Entity.cs                 ← Base entity with Id
- │   │   ├── AuditableEntity.cs        ← Created/Updated by & at
- │   │   ├── ValueObject.cs            ← Base value object
- │   │   ├── BaseEvent.cs              ← Base domain event
- │   │   ├── IDomainEvent.cs
- │   │   ├── IEntity.cs
- │   │   ├── IAuditableEntity.cs
- │   │   ├── IStatus.cs
- │   │   ├── EnabledStatus.cs          ← Active/Inactive enum
- │   │   └── AuditLog.cs               ← Audit log entity
- │   │
- │   ├── MyProject.SharedKernel/       ← CQRS, dispatching, common abstractions
- │   │   ├── Commands/                 ← ICommand, ICommandHandler
- │   │   ├── Queries/                  ← IQuery, IQueryHandler
- │   │   ├── Dispatching/              ← IDispatcher, IPipelineBehavior, DomainEventDispatcher
- │   │   ├── Common/
- │   │   │   ├── Collections/          ← ListQuery, ListResult, SortCriterion
- │   │   │   ├── Identity/             ← IUserIdentity
- │   │   │   ├── Settings/             ← AuthSettings, SmtpSettings, CorsSettings, RateLimitingSettings
- │   │   │   ├── Exceptions/           ← SettingsException
- │   │   │   ├── Result.cs             ← Discriminated union result type
- │   │   │   ├── Error.cs              ← Error model
- │   │   │   ├── ErrorType.cs
- │   │   │   └── ValidationErrorResult.cs
- │   │   ├── Extensions/               ← QueryableExtensions, ResultExtensions, etc.
- │   │   ├── RequestValidationBehavior.cs  ← FluentValidation pipeline behavior
- │   │   └── ServiceCollectionExtensions.cs
- │   │
- │   ├── MyProject.Features/           ← Vertical-slice features
- │   │   ├── Features/
- │   │   │   └── Example/              ← Example feature slice
- │   │   │       ├── Create/           ← Command, Handler, Validator, Response
- │   │   │       ├── Get/              ← Query, Handler, Validator, Response
- │   │   │       ├── ExampleEndpoints.cs  ← Minimal API route registration
- │   │   │       └── ExampleMapper.cs     ← Mapperly mapper stub
- │   │   ├── Extensions/               ← ResultExtensions
- │   │   └── IEndpointDefinition.cs
- │   │
- │   ├── MyProject.Data/               ← EF Core / SQL Server infrastructure
- │   │   ├── ApplicationDbContext.cs
- │   │   ├── ApplicationSeedDataService.cs
- │   │   ├── AuditEntry.cs
- │   │   ├── Interceptors/
- │   │   │   ├── AuditableEntityInterceptor.cs    ← Auto-fill Created/Updated fields
- │   │   │   ├── AuditLogEntityInterceptor.cs     ← Write change history to AuditLog
- │   │   │   └── DispatchDomainEventsInterceptor.cs
- │   │   └── ServiceCollectionExtension.cs
- │   │
- │   ├── MyProject.Notification/       ← Email infrastructure (SMTP)
- │   │   ├── IEmailSender.cs
- │   │   ├── EmailSender.cs
- │   │   ├── EmailSenderExtensions.cs
- │   │   └── ServiceCollectionExtension.cs
- │   │
- │   └── MyProject.Api/                ← ASP.NET Core Web API entry point
- │       ├── Filters/
- │       │   └── ExceptionHandler.cs
- │       ├── Extensions/
- │       │   ├── EndpointDefinitionExtensions.cs
- │       │   └── ObjectExtensions.cs
- │       ├── Localizers/               ← JSON-file based localization
- │       │   ├── LocalizationMiddleware.cs
- │       │   ├── JsonStringLocalizer.cs
- │       │   └── JsonStringLocalizerFactory.cs
- │       ├── Middleware/
- │       │   └── SecurityHeadersMiddleware.cs  ← CSP, X-Frame-Options, etc.
- │       ├── Services/
- │       │   └── UserIdentity.cs
- │       ├── HostingExtensions.cs      ← Service registration & pipeline setup
- │       ├── Program.cs
- │       ├── appsettings.json
- │       └── appsettings.Development.json
- ├── tests/
- │   └── MyProject.Tests/              ← xUnit + FluentAssertions + NSubstitute
- ├── InvoiceImporter.slnx                     ← XML solution format (.NET 10+)
- ├── Directory.Build.props             ← Shared build properties (TreatWarningsAsErrors)
- ├── Directory.Packages.props          ← Central package version management
- ├── global.json                       ← SDK version pinning
- ├── .editorconfig                     ← Code style & formatting rules
- ├── .gitattributes                    ← Line ending normalization
- ├── docker-compose.yml                ← SQL Server + MailDev + API
- ├── Dockerfile                        ← Multi-stage build
- ├── .dockerignore
- └── .gitignore
-```
-
-> When you scaffold a new project, every occurrence of `InvoiceImporter` in file names, folder names, and source code is automatically replaced with your chosen project name.
 
 ---
 
@@ -158,357 +24,183 @@ Dependency rule: **Domain ← SharedKernel ← {Data, Notification} ← Features
 | Concern | Library / Technology |
 |---|---|
 | Framework | ASP.NET Core 10 |
-| ORM | Entity Framework Core 10 + SQL Server |
+| ORM | Entity Framework Core 10 + PostgreSQL (`Npgsql`) |
 | Validation | FluentValidation 12 |
-| Object mapping | Mapperly 4 (`Riok.Mapperly`) — compile-time source generator |
-| Authentication | JWT Bearer (`Microsoft.AspNetCore.Authentication.JwtBearer`) + **Auth0** |
-| Logging | Serilog (with `Serilog.AspNetCore`) |
+| Authentication | JWT Bearer + **Auth0** (RS256 / JWKS) |
+| Logging | Serilog (`Serilog.AspNetCore`) |
+| Observability | OpenTelemetry → OTLP Collector → Prometheus + Grafana + Jaeger |
 | API Versioning | `Asp.Versioning.Http` — URL segment, query string & header |
-| API Documentation | ASP.NET Core OpenAPI + **Scalar** interactive UI |
-| Localization | Custom JSON-file based localizer |
-| Email | SMTP via `IEmailSender` abstraction |
-| Containerization | Docker (Linux, multi-stage build) + docker-compose |
-| Identity / User management | Auth0 (OIDC / RS256 — no symmetric key required) |
+| API Documentation | ASP.NET Core OpenAPI + **Scalar** UI |
+| Localization | Custom JSON-file localizer (`en-US` / `es-MX`) |
+| PDF Generation | QuestPDF (Community) + QRCoder |
+| Email | MailKit / MimeKit via `IEmailSender` abstraction |
+| File Storage | MinIO / Cloudflare R2 (S3-compatible) via `IStorageService` |
+| Containerization | Docker (Linux, multi-stage) + docker-compose |
+| Identity | Auth0 (OIDC / RS256 — no symmetric key) |
 | Rate Limiting | ASP.NET Core fixed-window rate limiter |
-| Health Checks | ASP.NET Core health checks + SQL Server probe |
-| Testing | xUnit + FluentAssertions + NSubstitute |
-| Build | Central package management, `TreatWarningsAsErrors`, `.slnx` solution format |
+| Health Checks | ASP.NET Core health checks + PostgreSQL probe |
+| Testing | xUnit v3 + FluentAssertions + NSubstitute |
+| Build | Central package management, `TreatWarningsAsErrors`, `.slnx` |
 
 ---
 
-## Getting Started with Docker Compose
+## Project Structure
 
-The included `docker-compose.yml` spins up the full development stack:
+```
+invoice-importer-api/
+├── src/
+│   ├── InvoiceImporter.Api/          ASP.NET Core entry point, middleware, endpoint wiring
+│   ├── InvoiceImporter.Features/     Vertical-slice feature code (commands, queries, handlers)
+│   ├── InvoiceImporter.Domain/       Entities, value objects, domain events
+│   ├── InvoiceImporter.SharedKernel/ CQRS abstractions, dispatcher, pipeline behaviors
+│   ├── InvoiceImporter.Data/         EF Core DbContext, migrations, interceptors
+│   ├── InvoiceImporter.Storage/      MinIO/S3 abstraction
+│   └── InvoiceImporter.Notification/ Email via MailKit
+├── tests/
+│   └── InvoiceImporter.Tests/
+├── observability/
+│   ├── otel-collector.yml            OpenTelemetry Collector config
+│   ├── prometheus.yml                Prometheus scrape config
+│   └── grafana/provisioning/         Grafana datasource + dashboard provisioning
+├── docker-compose.yml
+├── Dockerfile
+├── Directory.Packages.props          Central NuGet package versions
+└── Directory.Build.props
+```
+
+---
+
+## Running Locally
+
+### Option A — Docker Compose (recommended)
+
+Starts the full stack: PostgreSQL, MinIO, MailDev, the API, and the observability stack (OTel Collector, Jaeger, Prometheus, Grafana).
 
 ```bash
+# From invoice-importer-api/
 docker-compose up -d
 ```
 
-| Service | Port | Description |
+Wait a few seconds for services to become healthy, then:
+
+| Service | URL | Notes |
 |---|---|---|
-| **api** | `8080` / `8081` (HTTPS) | The Web API |
-| **sqlserver** | `1433` | SQL Server 2022 with health check |
-| **maildev** | `1080` (Web UI), `1025` (SMTP) | Local email testing |
+| API | http://localhost:8080 | REST API |
+| Scalar UI | http://localhost:8080/scalar/v1 | Interactive API docs |
+| MinIO Console | http://localhost:9001 | Object storage UI (`minioadmin` / `minioadmin123`) |
+| MailDev | http://localhost:1080 | Catch-all SMTP inbox |
+| Jaeger UI | http://localhost:16686 | Distributed traces |
+| Prometheus | http://localhost:9090 | Metrics browser |
+| Grafana | http://localhost:3001 | Dashboards (`admin` / `admin`) |
 
-The API service waits for SQL Server to be healthy before starting. Default SA password and connection strings are configured in the compose file — override them with environment variables for production.
+To stop everything:
+
+```bash
+docker-compose down
+```
+
+To stop and wipe all volumes (database, storage, Grafana):
+
+```bash
+docker-compose down -v
+```
+
+To rebuild the API image after a code change:
+
+```bash
+docker-compose up -d --build api
+```
+
+### Option B — dotnet run
+
+Run only the infrastructure dependencies, then start the API locally:
+
+```bash
+# Start only PostgreSQL, MinIO, and MailDev
+docker-compose up -d postgresql minio maildev
+
+# From invoice-importer-api/
+dotnet run --project src/InvoiceImporter.Api/InvoiceImporter.Api.csproj
+```
+
+The API will be available at `https://localhost:7111` (HTTPS) or `http://localhost:5000`.
+
+> **Note:** When running locally without the OTel Collector, set `Observability:OtlpEndpoint` to an empty string in `appsettings.Development.json` to disable OTLP export.
 
 ---
 
-## Using the InvoiceImporter
+## Configuration
 
-### Option A — Install from local source
+All configuration is in `src/InvoiceImporter.Api/appsettings.Development.json` for local development. The base `appsettings.json` contains placeholder values only.
 
-Clone or download this repository, then run from the **repository root**:
-
-```bash
-dotnet new install .
-```
-
-### Option B — Install from NuGet
-
-Once the package has been published to NuGet.org (or a private feed), install it with:
-
-```bash
-dotnet new install InnovaTech.InvoiceImporter
-```
-
-To install a specific version:
-
-```bash
-dotnet new install InnovaTech.InvoiceImporter::1.0.0
-```
-
----
-
-### Create a New Project (CLI)
-
-After installation, scaffold a new solution from any directory:
-
-```bash
-dotnet new innovatech -n MyCompany.MyApi
-```
-
-| Flag | Description |
+| Section | Key settings |
 |---|---|
-| `-n` / `--name` | Project name. Replaces all occurrences of `InvoiceImporter` in files, folders and namespaces. |
-| `-o` / `--output` | Output directory (defaults to current directory). |
-
-**Example — full workflow:**
-
-```bash
-mkdir C:\Projects\Acme.OrdersApi
-cd C:\Projects\Acme.OrdersApi
-dotnet new innovatech -n Acme.OrdersApi
-```
-
-This produces:
-
-```
-Acme.OrdersApi/
- ├── src/
- │   ├── Acme.OrdersApi.Domain/
- │   ├── Acme.OrdersApi.SharedKernel/
- │   ├── Acme.OrdersApi.Features/
- │   ├── Acme.OrdersApi.Data/
- │   ├── Acme.OrdersApi.Notification/
- │   └── Acme.OrdersApi.Api/
- ├── tests/
- │   └── Acme.OrdersApi.Tests/
- └── Acme.OrdersApi.slnx
-```
-
-### Create a New Project (Visual Studio Wizard)
-
-1. Open Visual Studio and select **Create a new project**.
-2. In the search box type **InnovaTech**, or filter by language **C#** and type **Web**.
-3. Select **InnovaTech — Clean Architecture** and click **Next**.
-4. Fill in the **Project name** field — this value replaces every occurrence of `InvoiceImporter` across the generated solution.
-5. Click **Create**.
-
-> The invoiceimporter appears in the wizard automatically after running `dotnet new install` (Option A or B above). No Visual Studio extension is required.
+| `ConnectionStrings.InvoiceImporterConnection` | PostgreSQL connection string |
+| `Authentication.AuthorityEndpoint` | Auth0 domain, e.g. `https://YOUR_TENANT.auth0.com/` |
+| `Authentication.Audience` | Auth0 API identifier |
+| `SMTP` | Host, Port, User, Password, FromEmail, EnableSSL |
+| `Storage` | Endpoint, AccessKey, SecretKey, BucketName, UseSSL |
+| `PdfBranding` | TopLogoPath, BottomLogoPath, CompanyName, Phone, Email, Address |
+| `Cors.AllowedOrigins` | Frontend URL(s) |
+| `Observability.OtlpEndpoint` | OTLP gRPC endpoint, e.g. `http://localhost:4317` (leave empty to disable) |
 
 ---
 
-## InvoiceImporter Development
-
-Use the commands below when you modify the invoiceimporter itself and want to test or publish the updated version.
-
-### Test Locally After Changes
-
-Uninstall the previous version, reinstall from the updated source, and scaffold a test project:
+## Database Migrations
 
 ```bash
-# 1. Uninstall the current version
-dotnet new uninstall InnovaTech.InvoiceImporter
+# From invoice-importer-api/ (solution root)
 
-# 2. Reinstall from the current folder
-dotnet new install .
+# Add a new migration
+dotnet ef migrations add <MigrationName> \
+    --project src/InvoiceImporter.Data \
+    --startup-project src/InvoiceImporter.Api
 
-# 3. Scaffold and verify
-dotnet new innovatech -n TestProject -o C:\Temp\TestProject
-```
-
-### Publish to NuGet
-
-To distribute the invoiceimporter via NuGet.org you first need to create a invoiceimporter pack project (`InnovaTech.InvoiceImporter.csproj`) at the repository root. Once in place:
-
-```bash
-# 1. Pack (increment <PackageVersion> in InnovaTech.InvoiceImporter.csproj beforehand)
-dotnet pack InnovaTech.InvoiceImporter.csproj --configuration Release
-
-# 2. Push to NuGet.org
-dotnet nuget push .\bin\Release\InnovaTech.InvoiceImporter.1.0.0.nupkg `
-    --api-key <YOUR_NUGET_API_KEY> `
-    --source https://api.nuget.org/v3/index.json
-```
-
-For a private Azure Artifacts feed, replace the `--source` URL with your feed endpoint and use a PAT as the API key.
-
----
-
-## First Steps After Scaffolding
-
-### Configuration
-
-Open `src/MyProject.Api/appsettings.json` and fill in:
-
-```json
-{
-  "ConnectionStrings": {
-    "MyProjectConnection": "Server=.;Database=MyProjectDb;User ID=sa;Password=<password>;MultipleActiveResultSets=true;Encrypt=False"
-  },
-  "Authentication": {
-    "AuthorityEndpoint": "https://YOUR_TENANT.auth0.com/",
-    "Audience": "YOUR_AUTH0_API_IDENTIFIER"
-  },
-  "SMTP": {
-    "Host": "smtp.example.com",
-    "Port": 587,
-    "User": "user@example.com",
-    "Password": "<password>",
-    "FromEmail": "no-reply@example.com",
-    "FromDisplay": "MyProject",
-    "EnableSSL": true,
-    "Timeout": 10000
-  },
-  "Cors": {
-    "AllowedOrigins": [ "https://localhost:4200" ]
-  },
-  "RateLimiting": {
-    "PermitLimit": 100,
-    "WindowInSeconds": 60
-  }
-}
-```
-
-#### Auth0 Setup
-
-The invoiceimporter uses Auth0 as the identity provider. Tokens are validated via **RS256 + JWKS auto-discovery** — no symmetric secret key is stored in the app.
-
-**Step 1 — Create an Auth0 API**
-
-1. Go to [Auth0 Dashboard](https://manage.auth0.com) → **Applications → APIs → Create API**.
-2. Set a **Name** and an **Identifier** (this becomes your `Audience`, e.g. `https://myproject.api`).
-3. Leave the signing algorithm as **RS256**.
-
-**Step 2 — Fill in `appsettings.json`**
-
-| Key | Where to find it | Example |
-|---|---|---|
-| `AuthorityEndpoint` | Auth0 Dashboard → your API → **Quick Start** | `https://my-tenant.auth0.com/` |
-| `Audience` | Auth0 Dashboard → your API → **Identifier** | `https://myproject.api` |
-
-> The trailing slash in `AuthorityEndpoint` is required — it must match the issuer claim Auth0 embeds in tokens.
-
-**Step 3 — Role-based access (optional)**
-
-Auth0 does not include roles in tokens by default. To enable it:
-
-1. Auth0 Dashboard → **Actions → Flows → Login**.
-2. Add a custom action with:
-   ```js
-   exports.onExecutePostLogin = async (event, api) => {
-     const namespace = 'https://YOUR_NAMESPACE';
-     api.accessToken.setCustomClaim(`${namespace}/roles`, event.authorization?.roles ?? []);
-   };
-   ```
-3. Update `RoleClaimType` in `HostingExtensions.cs` to match the namespace:
-   ```csharp
-   RoleClaimType = "https://YOUR_NAMESPACE/roles"
-   ```
-
-### Database Migrations
-
-Open the **Package Manager Console** in Visual Studio (or use the .NET CLI) and target the `Data` project:
-
-**Package Manager Console:**
-
-```powershell
-Add-Migration InitialCreate -Context ApplicationDbContext -o Migrations
-Update-Database -Context ApplicationDbContext
-```
-
-**.NET CLI (from the solution root):**
-
-```bash
-dotnet ef migrations add InitialCreate \
-    --project src/MyProject.Data \
-    --startup-project src/MyProject.Api \
-    --context ApplicationDbContext \
-    --output-dir Migrations
-
+# Apply migrations
 dotnet ef database update \
-    --project src/MyProject.Data \
-    --startup-project src/MyProject.Api \
-    --context ApplicationDbContext
+    --project src/InvoiceImporter.Data \
+    --startup-project src/InvoiceImporter.Api
 ```
 
 ---
 
-## Infrastructure Features
+## Observability
 
-### Rate Limiting
-
-The API uses a **fixed-window rate limiter** configured via `appsettings.json`:
-
-```json
-{
-  "RateLimiting": {
-    "PermitLimit": 100,
-    "WindowInSeconds": 60
-  }
-}
-```
-
-When the limit is exceeded, the API returns `429 Too Many Requests`. Apply the policy to specific endpoints with `.RequireRateLimiting("fixed")`.
-
-### Security Headers
-
-In non-development environments, the following security headers are automatically applied:
-
-- `Referrer-Policy: strict-origin-when-cross-origin`
-- `X-Content-Type-Options: nosniff`
-- `X-Frame-Options: DENY`
-- `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`
-- `X-Permitted-Cross-Domain-Policies: none`
-- `Permissions-Policy` — disables camera, microphone, geolocation, etc.
-- `Strict-Transport-Security` (HSTS)
-
-### Health Checks
-
-The `/healthcheck` endpoint returns structured JSON including SQL Server connectivity:
-
-```json
-{
-  "status": "Healthy",
-  "duration": 42.5,
-  "entries": [
-    {
-      "name": "sqlserver",
-      "status": "Healthy",
-      "duration": 12.3,
-      "description": null
-    }
-  ]
-}
-```
-
-### Response Compression
-
-HTTP response compression is enabled for HTTPS requests, reducing payload sizes for API responses.
-
-### API Documentation (Scalar)
-
-In development, the API exposes an interactive **Scalar** documentation UI. After starting the app, navigate to:
+When running via Docker Compose the full observability stack is included:
 
 ```
-https://localhost:<port>/scalar/v1
+API  ──OTLP──▶  OTel Collector  ──▶  Jaeger      (traces)   http://localhost:16686
+                                ──▶  Prometheus  (metrics)  http://localhost:9090
+                                                 ──▶  Grafana  http://localhost:3001
 ```
 
-The underlying OpenAPI document is available at `/openapi/v1.json`.
+The API also exposes a Prometheus scrape endpoint directly at `/metrics`.
 
-### CORS
+Health check: `GET /healthcheck`
 
-Cross-origin resource sharing is configured via `appsettings.json`:
+---
 
-```json
-{
-  "Cors": {
-    "AllowedOrigins": [ "https://localhost:4200", "https://myapp.com" ]
-  }
-}
+## API Documentation
+
+In development mode Scalar is available at:
+
+```
+http://localhost:8080/scalar/v1
 ```
 
-Supports any header, any method, credentials, and exposes `Content-Disposition` for file downloads.
+The raw OpenAPI document is at `/openapi/v1.json`.
 
 ---
 
 ## Testing
 
-The solution includes a test project (`tests/MyProject.Tests/`) using **xUnit**, **FluentAssertions**, and **NSubstitute**.
-
-Run all tests:
-
 ```bash
+# From invoice-importer-api/
 dotnet test
 ```
 
-The test suite covers:
-
-- **Domain** — Entity identity, domain events, value object equality, `EnabledStatus` conversions
-- **SharedKernel** — `Result`/`Error` types, `RequestValidationBehavior` pipeline, `SortCriteriaHelper`, `PrincipalExtensions`, `ResultExtensions`, `ListResult`, `ValidationErrorResult`, settings validation (`AuthSettings`, `SmtpSettings`, `CorsSettings`, `RateLimitingSettings`)
-
----
-
-## Managing the InvoiceImporter Install
+Run a specific test:
 
 ```bash
-# List all installed dotnet new invoiceimporters
-dotnet new list
-
-# Verify the InnovaTech invoiceimporter is registered
-dotnet new list innovatech
-
-# Uninstall the invoiceimporter
-dotnet new uninstall InnovaTech.InvoiceImporter
+dotnet test --filter FullyQualifiedName~ImportInvoiceHandlerTests.Handle_WithValidXml_ShouldReturnImportedInvoice
 ```

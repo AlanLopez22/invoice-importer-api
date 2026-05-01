@@ -10,4 +10,6 @@ public record GetInvoicesQuery(
     DateTime? From = null,
     DateTime? To = null,
     VoucherType? VoucherType = null,
-    Guid? ClientId = null) : ListQuery(OrderBy, Term), IQuery<Result<GetInvoicesResponse>>;
+    Guid? ClientId = null,
+    Guid? FolioFiscal = null,
+    string? CfdiVersion = null) : ListQuery(OrderBy, Term), IQuery<Result<GetInvoicesResponse>>;

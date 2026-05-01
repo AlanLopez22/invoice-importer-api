@@ -62,10 +62,34 @@ internal sealed class CfdiInvoiceDocument : IDocument
                 col.Item().PaddingTop(4).Element(ComposeTotals);
                 col.Item().PaddingTop(6).Element(ComposeSealsAndQr);
                 col.Item().PaddingTop(4).Element(ComposeCadenaOriginal);
-                col.Item().PaddingTop(3).Text(t =>
+                col.Item().PaddingTop(3).Table(t =>
                 {
-                    t.Span("No.Certificado: ").Bold().FontSize(DataFont);
-                    t.Span(_d.CertifierCertNo).FontSize(DataFont);
+                    t.ColumnsDefinition(c =>
+                    {
+                        c.RelativeColumn(2);
+                        c.RelativeColumn(3);
+                        c.RelativeColumn(2);
+                        c.RelativeColumn(2);
+                    });
+                    t.Cell().Element(c => c.Padding(2)).Text(tx =>
+                    {
+                        tx.Span("RFC del proveedor de certificación: ").Bold().FontSize(DataFont);
+                    });
+                    t.Cell().Element(c => c.Padding(2)).Text(_d.CertifierTaxId).FontSize(DataFont);
+                    t.Cell().Element(c => c.Padding(2)).Text(tx =>
+                    {
+                        tx.Span("Fecha y hora de certificación: ").Bold().FontSize(DataFont);
+                    });
+                    t.Cell().Element(c => c.Padding(2)).Text(
+                        _d.StampedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
+                        .FontSize(DataFont);
+
+                    t.Cell().ColumnSpan(2).Element(c => c.Padding(2)).Text(tx =>
+                    {
+                        tx.Span("No. de serie del certificado SAT: ").Bold().FontSize(DataFont);
+                        tx.Span(_d.CertifierCertNo).FontSize(DataFont);
+                    });
+                    t.Cell().ColumnSpan(2);
                 });
             });
 
@@ -118,57 +142,73 @@ internal sealed class CfdiInvoiceDocument : IDocument
                 });
                 t.Cell().TH("FOLIO FISCAL");
                 t.Cell().TH("NO. CERTIFICADO");
-                t.Cell().TH("FECHA");
+                t.Cell().TH("CÓDIGO POSTAL, FECHA Y HORA DE EMISIÓN");
                 t.Cell().TH("FOLIO");
 
                 t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont))
                     .Text(_d.FolioFiscal.ToString().ToUpperInvariant());
                 t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont))
-                    .Text(_d.CertifierCertNo);
+                    .Text(_d.NoCertificado);
                 t.Cell().TD().AlignCenter()
-                    .Text(_d.IssuedAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
+                    .Text($"{_d.IssuePostalCode} {_d.IssuedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
                 t.Cell().TD().AlignCenter()
                     .Text(_d.Folio ?? "-");
             });
 
-            // Band 2: Tipo Comprobante | Régimen Fiscal | Lugar Expedición
+            // Band 2: Tipo Comprobante | Régimen Fiscal | Exportación | Lugar Expedición
             col.Item().PaddingTop(1).Table(t =>
             {
                 t.ColumnsDefinition(c =>
                 {
                     c.RelativeColumn();
+                    c.RelativeColumn(2);
                     c.RelativeColumn();
                     c.RelativeColumn();
                 });
-                t.Cell().TH("TIPO DE COMPROBANTE");
+                t.Cell().TH("EFECTO DE COMPROBANTE");
                 t.Cell().TH("RÉGIMEN FISCAL");
+                t.Cell().TH("EXPORTACIÓN");
                 t.Cell().TH("LUGAR DE EXPEDICIÓN");
 
                 t.Cell().TD().AlignCenter()
-                    .Text($"{CfdiCatalogs.VoucherTypeName(_d.VoucherTypeCode)} ({_d.VoucherTypeCode})");
+                    .Text(CfdiCatalogs.VoucherTypeName(_d.VoucherTypeCode));
                 t.Cell().TD().AlignCenter().DefaultTextStyle(s => s.FontSize(SmallFont))
-                    .Text($"{CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode)} ({_d.IssuerTaxRegimeCode})");
+                    .Text(CfdiCatalogs.TaxRegimeName(_d.IssuerTaxRegimeCode));
+                t.Cell().TD().AlignCenter().DefaultTextStyle(s => s.FontSize(SmallFont))
+                    .Text(CfdiCatalogs.ExportName(_d.ExportCode));
                 t.Cell().TD().AlignCenter()
                     .Text(_d.IssuePostalCode);
             });
 
-            // Band 3: Nombre del Cliente | RFC del Cliente | Uso de CFDI
+            // Band 3 row 1: Nombre | RFC | Código Postal | Régimen Fiscal del Receptor
             col.Item().PaddingTop(1).Table(t =>
             {
                 t.ColumnsDefinition(c =>
                 {
+                    c.RelativeColumn(3);
                     c.RelativeColumn(2);
                     c.RelativeColumn(1);
-                    c.RelativeColumn(2);
+                    c.RelativeColumn(3);
                 });
-                t.Cell().TH("NOMBRE DEL CLIENTE");
-                t.Cell().TH("R.F.C. DEL CLIENTE");
-                t.Cell().TH("USO DE CFDI");
+                t.Cell().TH("NOMBRE DEL RECEPTOR");
+                t.Cell().TH("R.F.C. DEL RECEPTOR");
+                t.Cell().TH("CÓDIGO POSTAL DEL RECEPTOR");
+                t.Cell().TH("RÉGIMEN FISCAL RECEPTOR");
 
                 t.Cell().TD().Text(_d.ReceiverName);
                 t.Cell().TD().AlignCenter().Text(_d.ReceiverTaxId);
+                t.Cell().TD().AlignCenter().Text(_d.ReceiverPostalCode);
                 t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont))
-                    .Text($"{CfdiCatalogs.CfdiUsageName(_d.CfdiUsageCode)} ({_d.CfdiUsageCode})");
+                    .Text(CfdiCatalogs.TaxRegimeName(_d.ReceiverTaxRegimeCode));
+            });
+
+            // Band 3 row 2: Uso CFDI
+            col.Item().PaddingTop(1).Table(t =>
+            {
+                t.ColumnsDefinition(c => c.RelativeColumn());
+                t.Cell().TH("USO CFDI");
+                t.Cell().TD().DefaultTextStyle(s => s.FontSize(SmallFont))
+                    .Text(CfdiCatalogs.CfdiUsageName(_d.CfdiUsageCode));
             });
         });
     }
@@ -224,9 +264,16 @@ internal sealed class CfdiInvoiceDocument : IDocument
     {
         var totalWords = SpanishAmountWords.Convert(_d.Total);
 
+        var ivaTax = _d.InvoiceTaxes
+            .FirstOrDefault(t => t.IsTransfer && t.TaxCode == "002");
+
         var ivaTransferred = _d.InvoiceTaxes
             .Where(t => t.IsTransfer && t.TaxCode == "002")
             .Sum(t => t.Amount ?? 0m);
+
+        var ivaRateLabel = ivaTax?.Rate is not null
+            ? $"IMPUESTOS TRASLADADOS IVA {ivaTax.Rate.Value * 100m:F2}%"
+            : "I.V.A.";
 
         var isrRetained = _d.InvoiceTaxes
             .Where(t => !t.IsTransfer && t.TaxCode == "001")
@@ -262,8 +309,8 @@ internal sealed class CfdiInvoiceDocument : IDocument
 
             // Row 2: Moneda | currency | IVA | amount
             t.Cell().TH("MONEDA");
-            t.Cell().TD().AlignCenter().Text(_d.Currency);
-            t.Cell().TH("I.V.A.");
+            t.Cell().TD().AlignCenter().Text(CfdiCatalogs.CurrencyName(_d.Currency));
+            t.Cell().TH(ivaRateLabel);
             t.Cell().TD().AlignRight().Text($"${FormatMoney(ivaTransferred)}");
 
             // Optional retention row
@@ -441,9 +488,9 @@ internal sealed class CfdiInvoiceDocument : IDocument
 
     private static string BuildCadenaOriginal(CfdiPdfData data)
     {
-        var fecha = data.StampedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        return $"||1.1|{data.FolioFiscal}|{fecha}|{data.CertifierTaxId}" +
-               $"|{data.CertifierCertNo}|{data.CfdiSealInTimbre}||";
+        var fecha = data.StampedAt.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
+        return $"||1.1|{data.FolioFiscal.ToString().ToUpperInvariant()}|{fecha}|{data.CertifierTaxId}" +
+               $"|{data.CfdiSealInTimbre}|{data.CertifierCertNo}||";
     }
 
     private static byte[] GenerateQrCodePng(string content)

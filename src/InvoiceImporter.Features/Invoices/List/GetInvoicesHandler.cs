@@ -16,12 +16,15 @@ public class GetInvoicesHandler(ApplicationDbContext dbContext)
 
         if (query.From.HasValue)
         {
-            q = q.Where(i => i.IssuedAt >= query.From.Value);
+            var from = DateTime.SpecifyKind(query.From.Value, DateTimeKind.Utc);
+            q = q.Where(i => i.IssuedAt >= from);
         }
 
         if (query.To.HasValue)
         {
-            q = q.Where(i => i.IssuedAt <= query.To.Value);
+            // Include the entire To day by moving to end-of-day
+            var to = DateTime.SpecifyKind(query.To.Value.Date.AddDays(1).AddTicks(-1), DateTimeKind.Utc);
+            q = q.Where(i => i.IssuedAt <= to);
         }
 
         if (query.VoucherType.HasValue)
@@ -34,6 +37,16 @@ public class GetInvoicesHandler(ApplicationDbContext dbContext)
             q = q.Where(i => i.ClientId == query.ClientId.Value);
         }
 
+        if (query.FolioFiscal.HasValue)
+        {
+            q = q.Where(i => i.FolioFiscal == query.FolioFiscal.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.CfdiVersion))
+        {
+            q = q.Where(i => i.CfdiVersion == query.CfdiVersion);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Term))
         {
             q = q.Where(i =>
@@ -42,7 +55,19 @@ public class GetInvoicesHandler(ApplicationDbContext dbContext)
         }
 
         var sortCriteria = query.GetSortCriteria();
-        q = q.OrderByOrDefaultDescending(sortCriteria, i => i.IssuedAt);
+        var clientNameSort = sortCriteria.FirstOrDefault(c =>
+            string.Equals(c.Name, "ClientName", StringComparison.OrdinalIgnoreCase));
+
+        if (clientNameSort is not null)
+        {
+            q = clientNameSort.Direction == System.ComponentModel.ListSortDirection.Descending
+                ? q.OrderByDescending(i => i.Client.Name)
+                : q.OrderBy(i => i.Client.Name);
+        }
+        else
+        {
+            q = q.OrderByOrDefaultDescending(sortCriteria, i => i.IssuedAt);
+        }
 
         var totalCount = await q.CountAsync(cancellationToken);
 
