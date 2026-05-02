@@ -59,7 +59,7 @@ public class AuditLogEntityInterceptor(IUserIdentity user, TimeProvider timeProv
 
             foreach (var property in entry.Properties)
             {
-                string propertyName = property.Metadata.Name;
+                var propertyName = property.Metadata.Name;
                 if (property.IsTemporary)
                 {
                     auditEntry.TemporaryProperties.Add(property);
@@ -95,7 +95,7 @@ public class AuditLogEntityInterceptor(IUserIdentity user, TimeProvider timeProv
             context.AuditLogs.Add(auditEntry.ToAuditLog(userId, timeProvider.GetUtcNow()));
         }
 
-        return auditEntries.Where(_ => _.HasTemporaryProperties).ToList();
+        return [.. auditEntries.Where(_ => _.HasTemporaryProperties)];
     }
 
     private void OnAfterSaveChanges(ApplicationDbContext context, List<AuditEntry> auditEntries)
@@ -127,13 +127,14 @@ public class AuditLogEntityInterceptor(IUserIdentity user, TimeProvider timeProv
 
     private Guid GetUserId()
     {
-        var identityUser = user.GetIdentity();
+        var subjectId = user.GetIdentity().GetSubjectId();
 
-        if (!Guid.TryParse(identityUser.GetSubjectId(), out Guid userId))
+        if (Guid.TryParse(subjectId, out var userId))
         {
-            return Guid.Empty;
+            return userId;
         }
 
-        return userId;
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(subjectId));
+        return new Guid(hash[..16]);
     }
 }

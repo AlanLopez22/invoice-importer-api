@@ -25,32 +25,39 @@ public class AuditableEntityInterceptor(
             return;
         }
 
-        var identityUser = user.GetIdentity();
+        // Force EF to evaluate snapshot diffs before iterating — needed for entities
+        // with private-set properties (e.g. Invoice) where mutations aren't tracked eagerly.
+        context.ChangeTracker.DetectChanges();
 
-        if (!Guid.TryParse(identityUser.GetSubjectId(), out Guid userId))
-        {
-            return;
-        }
+        var subjectId = user.GetIdentity().GetSubjectId();
+
+        // Auth0 subjects are opaque strings like "auth0|507f1f77bcf86cd799439011" — not GUIDs.
+        // Derive a deterministic GUID from the subject so the same user always maps to the same value.
+        var userId = Guid.TryParse(subjectId, out var parsed)
+            ? parsed
+            : SubjectToGuid(subjectId);
 
         foreach (var entry in context.ChangeTracker.Entries<AuditableEntity>())
         {
-            if (entry.State is EntityState.Added or EntityState.Modified || entry.HasChangedOwnedEntities())
-            {
-                var utcNow = dateTime.GetUtcNow();
+            var utcNow = dateTime.GetUtcNow();
 
-                if (entry.State == EntityState.Added)
-                {
-                    entry.Entity.CreatedBy = userId;
-                    entry.Entity.CreatedOn = utcNow;
-                }
-                
-                if (entry.State == EntityState.Modified)
-                {
-                    entry.Entity.UpdatedBy = userId;
-                    entry.Entity.UpdatedOn = utcNow;
-                }
+            if (entry.State == EntityState.Added)
+            {
+                entry.Entity.CreatedBy = userId;
+                entry.Entity.CreatedOn = utcNow;
+            }
+            else if (entry.State == EntityState.Modified || entry.HasChangedOwnedEntities())
+            {
+                entry.Entity.UpdatedBy = userId;
+                entry.Entity.UpdatedOn = utcNow;
             }
         }
+    }
+
+    private static Guid SubjectToGuid(string subject)
+    {
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(subject));
+        return new Guid(hash[..16]);
     }
 }
 

@@ -29,7 +29,10 @@ public static class PrincipalExtensions
     {
         ArgumentNullException.ThrowIfNull(identity);
         var id = identity as ClaimsIdentity ?? throw new InvalidOperationException($"Identity must be a {nameof(ClaimsIdentity)}.");
-        var claim = id.FindFirst(ClaimTypes.NameIdentifier) ?? throw new InvalidOperationException("sub claim is missing");
+        // Check both the mapped ClaimTypes.NameIdentifier and the raw "sub" claim (Auth0 with MapInboundClaims=false)
+        var claim = id.FindFirst(ClaimTypes.NameIdentifier)
+            ?? id.FindFirst("sub")
+            ?? throw new InvalidOperationException("sub claim is missing");
         return claim.Value;
     }
 
