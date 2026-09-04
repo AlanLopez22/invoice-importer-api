@@ -2,8 +2,12 @@
 
 internal sealed class JsonStringLocalizer(IDistributedCache cache) : IStringLocalizer
 {
+    private const string DefaultCulture = "es-MX";
+
     private readonly string _resourcePath = ApplicationConstants.AssetsFolder;
-    private readonly string _culture = Thread.CurrentThread.CurrentCulture.Name;
+    private readonly string _culture = string.IsNullOrEmpty(Thread.CurrentThread.CurrentCulture.Name)
+        ? DefaultCulture
+        : Thread.CurrentThread.CurrentCulture.Name;
     private readonly IDistributedCache _cache = cache ?? throw new ArgumentNullException(nameof(cache));
     private readonly DistributedCacheEntryOptions _cacheOptions = new()
     {
