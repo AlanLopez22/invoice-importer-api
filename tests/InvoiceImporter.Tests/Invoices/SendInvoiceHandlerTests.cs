@@ -2,12 +2,14 @@ using FluentAssertions;
 using InvoiceImporter.Domain.Clients;
 using InvoiceImporter.Domain.Enums;
 using InvoiceImporter.Domain.Invoices;
+using InvoiceImporter.Features.Invoices;
 using InvoiceImporter.Features.Invoices.Send;
 using InvoiceImporter.Notification;
 using InvoiceImporter.SharedKernel.Common;
 using InvoiceImporter.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 
@@ -55,7 +57,7 @@ public class SendInvoiceHandlerTests
     }
 
     private SendInvoiceHandler BuildHandler(InvoiceImporter.Data.ApplicationDbContext db) =>
-        new(db, _storage, _emailSender, NullLogger<SendInvoiceHandler>.Instance);
+        new(db, _storage, _emailSender, Options.Create(new PdfBrandingSettings()), NullLogger<SendInvoiceHandler>.Instance);
 
     [Fact]
     public async Task Handle_WithValidCommand_ShouldSendEmailAndReturnSuccess()
@@ -163,7 +165,7 @@ public class SendInvoiceHandlerTests
 
         await _emailSender.Received(1).SendAsync(
             Arg.Any<string>(),
-            Arg.Is<string>(s => s.Contains(invoice.FolioFiscal.ToString())),
+            Arg.Is<string>(s => s.Contains(invoice.FolioFiscal.ToString(), StringComparison.OrdinalIgnoreCase)),
             Arg.Any<string>(),
             Arg.Any<bool>(),
             Arg.Any<IEnumerable<EmailAttachment>?>(),

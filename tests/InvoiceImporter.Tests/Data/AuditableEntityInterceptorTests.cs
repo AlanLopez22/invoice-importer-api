@@ -76,15 +76,23 @@ public class AuditableEntityInterceptorTests
     }
 
     [Fact]
-    public async Task SavingChanges_WhenUserIdIsNotValidGuid_ShouldNotSetAuditFields()
+    public async Task SavingChanges_WhenUserIdIsNotValidGuid_ShouldDeriveDeterministicGuidFromSubject()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var db = BuildDb(MakeUser("not-a-guid"));
-        var client = new Client("RFC003", "Test Client", "621", "85000");
-        db.Clients.Add(client);
-        await db.SaveChangesAsync(ct);
+        const string subjectId = "auth0|507f1f77bcf86cd799439011";
 
-        client.CreatedBy.Should().Be(Guid.Empty);
+        using var db1 = BuildDb(MakeUser(subjectId));
+        var client1 = new Client("RFC003", "Test Client", "621", "85000");
+        db1.Clients.Add(client1);
+        await db1.SaveChangesAsync(ct);
+
+        using var db2 = BuildDb(MakeUser(subjectId));
+        var client2 = new Client("RFC005", "Test Client", "621", "85000");
+        db2.Clients.Add(client2);
+        await db2.SaveChangesAsync(ct);
+
+        client1.CreatedBy.Should().NotBe(Guid.Empty);
+        client1.CreatedBy.Should().Be(client2.CreatedBy);
     }
 
     [Fact]
