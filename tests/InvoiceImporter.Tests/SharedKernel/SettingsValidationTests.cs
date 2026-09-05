@@ -51,17 +51,13 @@ public class AuthSettingsValidationTests
     }
 }
 
-public class SmtpSettingsValidationTests
+public class ResendSettingsValidationTests
 {
-    private static SmtpSettings CreateValid() => new()
+    private static ResendSettings CreateValid() => new()
     {
-        Host = "smtp.example.com",
-        User = "user",
-        Password = "pass",
+        ApiKey = "re_123456789",
         FromEmail = "test@example.com",
         FromDisplay = "Test",
-        Port = 587,
-        EnableSsl = true,
     };
 
     [Fact]
@@ -75,39 +71,15 @@ public class SmtpSettingsValidationTests
     }
 
     [Fact]
-    public void Validate_WithEmptyHost_ShouldThrow()
+    public void Validate_WithEmptyApiKey_ShouldThrow()
     {
         var settings = CreateValid();
-        settings.Host = "";
+        settings.ApiKey = "";
 
         var act = () => settings.Validate();
 
         act.Should().Throw<SettingsException>()
-            .WithMessage("*Host*");
-    }
-
-    [Fact]
-    public void Validate_WithEmptyUser_ShouldThrow()
-    {
-        var settings = CreateValid();
-        settings.User = "";
-
-        var act = () => settings.Validate();
-
-        act.Should().Throw<SettingsException>()
-            .WithMessage("*User*");
-    }
-
-    [Fact]
-    public void Validate_WithEmptyPassword_ShouldThrow()
-    {
-        var settings = CreateValid();
-        settings.Password = "";
-
-        var act = () => settings.Validate();
-
-        act.Should().Throw<SettingsException>()
-            .WithMessage("*Password*");
+            .WithMessage("*ApiKey*");
     }
 
     [Fact]
@@ -123,49 +95,15 @@ public class SmtpSettingsValidationTests
     }
 
     [Fact]
-    public void Validate_WithNegativeTimeout_ShouldThrow()
+    public void Validate_WithInvalidFromEmail_ShouldThrow()
     {
         var settings = CreateValid();
-        settings.Timeout = -1;
+        settings.FromEmail = "not-an-email";
 
         var act = () => settings.Validate();
 
         act.Should().Throw<SettingsException>()
-            .WithMessage("*Timeout*");
-    }
-
-    [Fact]
-    public void Validate_WithZeroTimeout_ShouldThrow()
-    {
-        var settings = CreateValid();
-        settings.Timeout = 0;
-
-        var act = () => settings.Validate();
-
-        act.Should().Throw<SettingsException>()
-            .WithMessage("*Timeout*");
-    }
-
-    [Fact]
-    public void Validate_WithNullTimeout_ShouldNotThrow()
-    {
-        var settings = CreateValid();
-        settings.Timeout = null;
-
-        var act = () => settings.Validate();
-
-        act.Should().NotThrow();
-    }
-
-    [Fact]
-    public void Validate_WithPositiveTimeout_ShouldNotThrow()
-    {
-        var settings = CreateValid();
-        settings.Timeout = 10000;
-
-        var act = () => settings.Validate();
-
-        act.Should().NotThrow();
+            .WithMessage("*FromEmail*");
     }
 }
 

@@ -1,9 +1,10 @@
-﻿global using InvoiceImporter.SharedKernel.Common.Exceptions;
+﻿global using System.Net.Http.Headers;
+global using System.Net.Http.Json;
+global using System.Text.Json;
+global using InvoiceImporter.SharedKernel.Common.Exceptions;
 global using InvoiceImporter.SharedKernel.Common.Settings;
 global using InvoiceImporter.SharedKernel.Extensions;
-global using MailKit.Net.Smtp;
-global using MailKit.Security;
 global using Microsoft.Extensions.Configuration;
 global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.Extensions.Http;
 global using Microsoft.Extensions.Options;
-global using MimeKit;

@@ -30,8 +30,7 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.7" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.1" />
     <!-- Notification -->
-    <PackageVersion Include="MailKit" Version="4.16.0" />
-    <PackageVersion Include="MimeKit" Version="4.16.0" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.7" />
     <!-- Documents -->
     <PackageVersion Include="QuestPDF" Version="2026.2.4" />
     <PackageVersion Include="QRCoder" Version="1.8.0" />
