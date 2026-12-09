@@ -361,3 +361,6 @@ FodyWeavers.xsd
 *appsettings.Development.json
 *appsettings.Production.json
 .claude/settings.json
+
+# Claude Code local settings
+.claude/
